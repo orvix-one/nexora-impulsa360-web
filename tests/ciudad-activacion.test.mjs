@@ -15,7 +15,6 @@ import { construirOpciones } from '../src/lib/metrics/filtros.js'
 const componentSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
 const identidadSource = readFileSync(new URL('../src/lib/metrics/identidad.js', import.meta.url), 'utf8')
 const cargaMetricasSource = readFileSync(new URL('../src/lib/metrics/carga.js', import.meta.url), 'utf8')
-const serverExcelSource = readFileSync(new URL('../server/activacionesExportacion.js', import.meta.url), 'utf8')
 const plazasSource = readFileSync(new URL('../src/lib/plazas.js', import.meta.url), 'utf8')
 
 test('la ciudad sale de ciudad_activacion y normaliza nombres', () => {
@@ -73,12 +72,13 @@ function fakeSupabase(filas) {
   return { from: () => query }
 }
 
-const filtrosVacios = { plaza: '', distrito: '', impulsador: '', fechaDesde: '', fechaHasta: '' }
+const filtrosVacios = { plaza: '', municipio: null, impulsador: '', fechaDesde: '', fechaHasta: '' }
+const enPlaza = (nombre) => ({ plaza_municipios: { plaza: { nombre } } })
 
 const filasExcel = [
-  { id: 'x1', usuario_id: 'u1', ciudad_activacion: 'el_alto', plaza_base_registro: 'La Paz', zona_activacion: 'Senkata' },
-  { id: 'x2', usuario_id: 'u2', ciudad_activacion: 'la_paz', plaza_base_registro: 'El Alto', zona_activacion: 'Miraflores' },
-  { id: 'x3', usuario_id: 'u3', ciudad_activacion: null, plaza: 'La Paz', zona_activacion: 'Centro' },
+  { id: 'x1', usuario_id: 'u1', ciudad_activacion: 'Quillacollo', municipio: enPlaza('Cochabamba'), plaza_base_registro: 'Santa Cruz', zona_activacion: 'Centro' },
+  { id: 'x2', usuario_id: 'u2', ciudad_activacion: 'el_alto', municipio: enPlaza('El Alto'), plaza_base_registro: 'El Alto', zona_activacion: 'Senkata' },
+  { id: 'x3', usuario_id: 'u3', ciudad_activacion: null, municipio: null, plaza_base_registro: 'La Paz', zona_activacion: 'Centro' },
 ]
 
 async function leerExcel(filters) {
@@ -99,32 +99,17 @@ async function leerExcel(filters) {
   return { rowCount: rows.length, encabezados: encabezados.filter(Boolean), filas }
 }
 
-test('el Excel separa Ciudad geográfica de Plaza Base', async () => {
+test('el Excel separa Ciudad (plaza) del municipio de Municipio', async () => {
   const { encabezados, filas, rowCount } = await leerExcel({})
-  for (const columna of ['Ciudad', 'Zona de Activación', 'Plaza Base']) {
-    assert.ok(encabezados.includes(columna), `falta la columna ${columna}`)
-  }
-  assert.ok(!encabezados.includes('Plaza'), 'la columna unica "Plaza" dejo de mezclar ciudad y plaza')
+  assert.equal(encabezados.indexOf('Municipio'), encabezados.indexOf('Ciudad (plaza)') + 1)
+  assert.ok(!encabezados.includes('Ciudad') && !encabezados.includes('Plaza Base'))
 
   assert.equal(rowCount, 3)
-  assert.deepEqual(filas.map((fila) => [fila.Ciudad, fila['Plaza Base']]), [
-    ['El Alto', 'La Paz'],
-    ['La Paz', 'El Alto'],
-    [SIN_CIUDAD_REGISTRADA, ''],
+  assert.deepEqual(filas.map((fila) => [fila['Ciudad (plaza)'], fila.Municipio]), [
+    ['Cochabamba', 'Quillacollo'],
+    ['El Alto', 'El Alto'],
+    ['La Paz', SIN_CIUDAD_REGISTRADA],
   ])
-})
-
-test('el filtro de ciudad del Excel usa la misma semántica que la columna', async () => {
-  const porNombre = await leerExcel({ plaza: 'el alto' })
-  assert.equal(porNombre.rowCount, 1)
-  assert.equal(porNombre.filas[0].Ciudad, 'El Alto')
-
-  const porNormalizado = await leerExcel({ plaza: 'el_alto' })
-  assert.equal(porNormalizado.rowCount, 1)
-
-  const sinCiudad = await leerExcel({ plaza: 'sin ciudad registrada' })
-  assert.equal(sinCiudad.rowCount, 1)
-  assert.equal(sinCiudad.filas[0].Ciudad, SIN_CIUDAD_REGISTRADA)
 })
 
 test('el listado, el detalle y las exportaciones del portal usan la misma ciudad', () => {
@@ -137,15 +122,15 @@ test('el listado, el detalle y las exportaciones del portal usan la misma ciudad
     componentSource.indexOf('const seccionesDetalleConfig = ['),
     componentSource.indexOf('\n]', componentSource.indexOf('const seccionesDetalleConfig = [')) + 2,
   )
-  assert.match(detalle, /keys: \['fecha_activacion', 'impulsador', 'ciudad_activacion', 'plaza', 'zona_activacion', 'zona_fuente'\]/)
-  assert.match(detalle, /keys: \['plaza_base_registro'\]/)
+  assert.match(detalle, /keys: \['fecha_activacion', 'impulsador', 'plaza_activacion', 'ciudad_activacion', 'zona_activacion', 'zona_fuente'\]/)
+  assert.match(detalle, /keys: \['plaza', 'plaza_base_registro'\]/)
 
   assert.match(componentSource, /key === 'ciudad_activacion'\s*\?\s*etiquetaCiudadActivacion\(row\)/)
   assert.match(componentSource, /filter\(\(key\) => key === 'ciudad_activacion' \|\| tieneValor\(row\[key\]\)/,
     'la ciudad vacía se muestra en el detalle en lugar de omitirse')
 
-  const columnaCiudad = COLUMNAS_EXCEL.find(([header]) => header === 'Ciudad')[1]
-  assert.equal(columnaCiudad({ ciudad_activacion: 'el_alto', plaza_base_registro: 'La Paz' }), 'El Alto')
+  const columnaMunicipio = COLUMNAS_EXCEL.find(([header]) => header === 'Municipio')[1]
+  assert.equal(columnaMunicipio({ ciudad_activacion: 'el_alto', plaza_base_registro: 'La Paz' }), 'El Alto')
 })
 
 test('el dashboard ubica por municipio del GPS y nombra con ciudad_activacion como respaldo', () => {
@@ -158,22 +143,6 @@ test('el dashboard ubica por municipio del GPS y nombra con ciudad_activacion co
   assert.match(identidadSource, /export function plazaRegistro\(item\) \{\n {2}return etiquetaCiudadActivacion\(item\)\n\}/)
   assert.match(cuerpo, /SIN_CIUDAD_REGISTRADA/)
   assert.doesNotMatch(identidadSource, /pid:/, 'la ciudad no se resuelve por el UUID de la plaza organizacional')
-})
-
-test('la exportación filtra con la misma función de ciudad', () => {
-  assert.match(serverExcelSource, /mismaCiudad\(etiquetaCiudadActivacion\(row\), filters\.plaza\)/)
-  assert.match(serverExcelSource, /normalizarPlazaClave\(value\)\.includes\(normalizarPlazaClave\(search\)\)/)
-})
-
-test('el filtro del listado normaliza la ciudad igual que la exportación', () => {
-  // El filtro vive en el servidor (listado paginado); el navegador ya no filtra filas.
-  const filtros = readFileSync(new URL('../server/activacionesFiltros.js', import.meta.url), 'utf8')
-  const inicio = filtros.indexOf('export function ciudadesQueCoinciden(')
-  const cuerpo = filtros.slice(inicio, filtros.indexOf('\n}', inicio))
-  assert.match(cuerpo, /const clave = normalizarPlazaClave\(consulta\)/)
-  assert.match(cuerpo, /normalizarPlazaClave\(etiquetaCiudadActivacion\(\{ ciudad_activacion: crudo \}\)\)\.includes\(clave\)/)
-  assert.doesNotMatch(cuerpo, /plaza_efectiva_registro/)
-  assert.doesNotMatch(componentSource, /const activacionesFiltradas = computed\(/, 'la tabla no filtra en el navegador')
 })
 
 test('el filtro de territorio agrupa municipios por departamento o plaza y solo ofrece los que tienen activaciones', () => {

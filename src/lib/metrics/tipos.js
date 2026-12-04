@@ -79,6 +79,7 @@
  * @property {string} nombre
  * @property {string | null} departamento
  * @property {string | null} plaza Client plaza that groups it.
+ * @property {string | null} plaza_id
  */
 
 /**

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { seedTables, startPortal, TOKENS, IDS } from './helpers/portalApp.mjs'
+import { seedTables, startPortal, TOKENS, IDS, PLAZAS } from './helpers/portalApp.mjs'
 
 async function conPortal(fn, tables) {
   const portal = await startPortal(tables)
@@ -73,7 +73,8 @@ test('GET /portal/activations/export-rows: cuenta filas segun alcance y filtros'
     assert.equal(await contar('', TOKENS.admin), 6)
     assert.equal(await contar('', TOKENS.lider), 3)
     assert.equal(await contar('?fechaDesde=2026-10-04&fechaHasta=2026-10-05', TOKENS.admin), 2)
-    assert.equal(await contar('?plaza=la%20paz', TOKENS.admin), 3)
+    assert.equal(await contar(`?plaza=${PLAZAS.laPaz}`, TOKENS.admin), 4)
+    assert.equal(await contar('?municipio=1', TOKENS.admin), 3)
   }))
 
 test('GET /portal/users: el lider solo ve a su equipo', () =>

@@ -1,104 +1,71 @@
-import { etiquetaCiudadActivacion, normalizarPlazaClave, SIN_CIUDAD_REGISTRADA } from '../src/lib/plazas.js'
-
-// Filtros del listado de activaciones aplicados en SQL, con la semantica que tenia el navegador.
+// @ts-check
+// Filters shared by the activations list and both exports, applied in SQL so the count and the Excel always match.
 const FECHA = /^(\d{4}-\d{2}-\d{2})/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const ENTERO = /^[1-9]\d{0,9}$/
 
+/**
+ * @typedef {object} FiltrosActivaciones
+ * @property {string} plaza Plaza id.
+ * @property {number | null} municipio Municipio id.
+ * @property {string} impulsador
+ * @property {string} fechaDesde
+ * @property {string} fechaHasta
+ * @property {number[]} [municipiosDePlaza] Municipios grouped by `plaza`, resolved by `resolverMunicipiosDePlaza`.
+ */
+
+/** @param {unknown} value */
 function soloFecha(value) {
-  return (
-    String(value ?? '')
-      .trim()
-      .match(FECHA)?.[1] ?? ''
-  )
+  return String(value ?? '').trim().match(FECHA)?.[1] ?? ''
 }
 
+/** @param {unknown} value */
 function texto(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/** @param {Record<string, unknown>} [raw] @returns {FiltrosActivaciones} */
 export function normalizarFiltros(raw = {}) {
   let fechaDesde = soloFecha(raw.fechaDesde)
   let fechaHasta = soloFecha(raw.fechaHasta)
   if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) [fechaDesde, fechaHasta] = [fechaHasta, fechaDesde]
+  const plaza = texto(raw.plaza)
+  const municipio = texto(raw.municipio)
   return {
-    plaza: texto(raw.plaza),
-    distrito: texto(raw.distrito),
+    plaza: UUID.test(plaza) ? plaza : '',
+    municipio: ENTERO.test(municipio) ? Number(municipio) : null,
     impulsador: texto(raw.impulsador),
     fechaDesde,
     fechaHasta,
   }
 }
 
+/** @param {string} value */
 export function escaparLike(value) {
   return String(value).replace(/[\\%_]/g, (char) => `\\${char}`)
 }
 
-export function ciudadesQueCoinciden(valoresCrudos, consulta) {
-  const clave = normalizarPlazaClave(consulta)
-  if (!clave) return null
-  const incluirSinCiudad = normalizarPlazaClave(SIN_CIUDAD_REGISTRADA).includes(clave)
-  const valores = new Set()
-  for (const crudo of valoresCrudos) {
-    if (crudo == null) continue
-    if (!normalizarPlazaClave(crudo)) {
-      if (incluirSinCiudad) valores.add(crudo)
-      continue
-    }
-    if (normalizarPlazaClave(etiquetaCiudadActivacion({ ciudad_activacion: crudo })).includes(clave)) valores.add(crudo)
-  }
-  return { valores: [...valores], incluirNulos: incluirSinCiudad }
+/** @param {any} adminSupabase @param {FiltrosActivaciones} filtros @returns {Promise<FiltrosActivaciones>} */
+export async function resolverMunicipiosDePlaza(adminSupabase, filtros) {
+  if (!filtros.plaza) return filtros
+  const { data, error } = await adminSupabase.from('plaza_municipios').select('municipio_id').eq('plaza_id', filtros.plaza)
+  if (error) throw error
+  return { ...filtros, municipiosDePlaza: (data ?? []).map((fila) => fila.municipio_id) }
 }
 
-function aplicarCiudades(query, { valores, incluirNulos }) {
-  if (!valores.length && !incluirNulos) return null
-  if (!incluirNulos) return query.in('ciudad_activacion', valores)
-  const lista = valores.map((valor) => `"${valor.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')
-  return query.or(`ciudad_activacion.is.null${lista ? `,ciudad_activacion.in.(${lista})` : ''}`)
+// An activation belongs to the plaza grouping its municipio; only without a municipio does the stored plaza count.
+/** @param {any} query @param {string} plazaId @param {number[]} municipios */
+function aplicarPlaza(query, plazaId, municipios) {
+  const sinMunicipio = `and(municipio_id.is.null,plaza_base_id_registro.eq.${plazaId})`
+  return query.or(municipios.length ? `municipio_id.in.(${municipios.join(',')}),${sinMunicipio}` : sinMunicipio)
 }
 
-// Devuelve null cuando ningun registro puede coincidir.
-export function aplicarFiltrosActivaciones(query, filtros, ciudades = null) {
+/** @param {any} query @param {FiltrosActivaciones} filtros */
+export function aplicarFiltrosActivaciones(query, filtros) {
   if (filtros.fechaDesde) query = query.gte('fecha_activacion', filtros.fechaDesde)
   if (filtros.fechaHasta) query = query.lte('fecha_activacion', filtros.fechaHasta)
-  if (filtros.distrito) query = query.ilike('zona_activacion', `%${escaparLike(filtros.distrito)}%`)
+  if (filtros.municipio) query = query.eq('municipio_id', filtros.municipio)
   if (filtros.impulsador) query = query.ilike('impulsador', `%${escaparLike(filtros.impulsador)}%`)
-  if (ciudades) return aplicarCiudades(query, ciudades)
+  if (filtros.plaza) query = aplicarPlaza(query, filtros.plaza, filtros.municipiosDePlaza ?? [])
   return query
-}
-
-export function crearCatalogoCiudades(adminSupabase, { ttlMs = 5 * 60 * 1000, now = Date.now } = {}) {
-  let cache = null
-  let pendiente = null
-
-  async function cargar() {
-    const valores = new Set()
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await adminSupabase
-        .from('activaciones')
-        .select('ciudad_activacion')
-        .order('id', { ascending: true })
-        .range(from, from + 999)
-      if (error) throw error
-      for (const fila of data ?? []) valores.add(fila.ciudad_activacion ?? null)
-      if ((data ?? []).length < 1000) break
-    }
-    return [...valores]
-  }
-
-  return async function obtenerCiudades() {
-    if (cache && now() - cache.at < ttlMs) return cache.valores
-    pendiente ??= cargar()
-      .then((valores) => {
-        cache = { valores, at: now() }
-        return valores
-      })
-      .finally(() => {
-        pendiente = null
-      })
-    return pendiente
-  }
-}
-
-export async function resolverCiudadesFiltro(obtenerCiudades, filtros) {
-  if (!filtros.plaza) return null
-  return ciudadesQueCoinciden(await obtenerCiudades(), filtros.plaza) ?? null
 }

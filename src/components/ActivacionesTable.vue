@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { apiRequest, apiUrl } from '../lib/api'
-import { fetchActivacionDetalle, fetchActivacionesExportacion } from '../lib/activacionesService'
+import { fetchActivacionDetalle, fetchActivacionesExportacion, fetchTerritorio } from '../lib/activacionesService'
+import { municipioPorEtiqueta, opcionesMunicipio } from '../lib/filtrosTerritorio'
 import {
   notifyError,
   notifyInfo,
@@ -58,7 +59,9 @@ const boliviaTimeFormatter = new Intl.DateTimeFormat('es-BO', {
 })
 
 const filtroPlaza = ref('')
-const filtroDistrito = ref('')
+const filtroMunicipioTexto = ref('')
+const plazas = ref([])
+const municipiosCatalogo = ref([])
 const filtroImpulsador = ref('')
 const filtroFechaDesde = ref('')
 const filtroFechaHasta = ref('')
@@ -99,10 +102,28 @@ const rangoVisible = computed(() => {
   return `${desde}-${Math.min(props.total, desde + props.activaciones.length - 1)}`
 })
 
+const opcionesMunicipioVisibles = computed(() => opcionesMunicipio(municipiosCatalogo.value, filtroPlaza.value))
+const filtroMunicipio = computed(() => municipioPorEtiqueta(opcionesMunicipioVisibles.value, filtroMunicipioTexto.value))
+const municipioNoReconocido = computed(() => Boolean(filtroMunicipioTexto.value.trim()) && !filtroMunicipio.value)
+
+onMounted(async () => {
+  try {
+    const territorio = await fetchTerritorio()
+    plazas.value = territorio.plazas
+    municipiosCatalogo.value = territorio.municipios
+  } catch (error) {
+    logClientError('activaciones.territorio', error)
+  }
+})
+
+watch(filtroPlaza, () => {
+  if (municipioNoReconocido.value) filtroMunicipioTexto.value = ''
+})
+
 function filtrosActuales() {
   return {
-    plaza: filtroPlaza.value.trim(),
-    distrito: filtroDistrito.value.trim(),
+    plaza: filtroPlaza.value,
+    municipio: filtroMunicipio.value ?? '',
     impulsador: filtroImpulsador.value.trim(),
     fechaDesde: filtroFechaDesde.value,
     fechaHasta: filtroFechaHasta.value,
@@ -110,7 +131,7 @@ function filtrosActuales() {
 }
 
 let temporizadorFiltros = null
-watch([filtroPlaza, filtroDistrito, filtroImpulsador, filtroFechaDesde, filtroFechaHasta], () => {
+watch([filtroPlaza, filtroMunicipio, filtroImpulsador, filtroFechaDesde, filtroFechaHasta], () => {
   clearTimeout(temporizadorFiltros)
   temporizadorFiltros = setTimeout(() => emit('filtrar', filtrosActuales()), 300)
 })
@@ -182,8 +203,8 @@ function etiquetaCampo(key, row = {}) {
     fecha_activacion: 'Fecha de activacion', nombres_cliente: 'Nombres del cliente',
     apellidos_cliente: 'Apellidos del cliente', ci_cliente: 'CI del cliente',
     telefono_cliente: 'Telefono del cliente', email_cliente: 'Correo del cliente',
-    ciudad_activacion: 'Ciudad de activacion', zona_activacion: 'Barrio / zona', zona_fuente: 'Origen del barrio',
-    plaza_base_registro: 'Plaza organizacional (base)',
+    plaza_activacion: 'Ciudad (plaza)', ciudad_activacion: 'Municipio', zona_activacion: 'Barrio / zona', zona_fuente: 'Origen del barrio',
+    plaza: 'Plaza del perfil (app)', plaza_base_registro: 'Plaza registrada',
     tipo_activacion: 'Subtipo', tipo_comercio: 'Tipo de comercio',
     tamano_tienda: 'Tamano de tienda', foto_url: 'Fotografia', descargo_app: 'Descargo la app',
     cash_in: 'Cash-In', cash_out: 'Cash-Out', qr_fisico: 'QR fisico', p2p: 'P2P',
@@ -209,8 +230,8 @@ function formatearValor(value, key) {
 }
 
 const seccionesDetalleConfig = [
-  { title: 'Datos generales', keys: ['fecha_activacion', 'impulsador', 'ciudad_activacion', 'plaza', 'zona_activacion', 'zona_fuente'] },
-  { title: 'Plaza organizacional', keys: ['plaza_base_registro'] },
+  { title: 'Datos generales', keys: ['fecha_activacion', 'impulsador', 'plaza_activacion', 'ciudad_activacion', 'zona_activacion', 'zona_fuente'] },
+  { title: 'Registro de origen', keys: ['plaza', 'plaza_base_registro'] },
   { title: 'Datos del cliente', keys: ['nombres_cliente', 'apellidos_cliente', 'ci_cliente', 'telefono_cliente', 'email_cliente'] },
   { title: 'Informacion de la activacion', keys: ['tipo_activacion', 'descargo_app', 'registro', 'cash_in', 'cash_out', 'p2p', 'qr_fisico', 'respaldo', 'creditos', 'remesas'] },
   { title: 'Informacion del comercio o tienda', keys: ['nombre_comercio', 'comercio', 'cliente', 'tipo_comercio', 'tamano_tienda', 'tipo_tienda', 'rubro_comercio', 'rubro_comercio_otro', 'comercio_fuera_mercado'] },
@@ -622,7 +643,7 @@ const exportarExcelYolopago = () => exportar('yolopago', async (ExcelJS, datos, 
     <div class="section-head">
       <h2 class="section-title">Bitacora Completa</h2>
       <p class="section-caption">
-        Filtra la base por rango de fechas, impulsador, plaza o distrito y exporta los resultados.
+        Filtra la base por rango de fechas, impulsador, ciudad (plaza) o municipio y exporta los resultados.
       </p>
     </div>
     <div class="filtros filtros-grid filtros-activaciones">
@@ -647,24 +668,29 @@ const exportarExcelYolopago = () => exportar('yolopago', async (ExcelJS, datos, 
       </label>
 
       <label>
-        <span class="field-label">Ciudad</span>
-        <input
-          v-model="filtroPlaza"
-          type="text"
-          placeholder="Buscar ciudad"
-          class="input-texto"
-        />
+        <span class="field-label">Ciudad (plaza)</span>
+        <select v-model="filtroPlaza" class="input-texto">
+          <option value="">Todas</option>
+          <option v-for="plaza in plazas" :key="plaza.id" :value="plaza.id">{{ plaza.nombre }}</option>
+        </select>
       </label>
 
       <label>
-        <span class="field-label">Distrito</span>
+        <span class="field-label">Municipio</span>
         <input
-          v-model="filtroDistrito"
+          v-model="filtroMunicipioTexto"
           type="text"
-          placeholder="Buscar distrito"
+          list="filtro-municipios"
+          placeholder="Todos"
           class="input-texto"
+          :aria-invalid="municipioNoReconocido"
+          :title="municipioNoReconocido ? 'Elige un municipio de la lista' : ''"
         />
+        <datalist id="filtro-municipios">
+          <option v-for="opcion in opcionesMunicipioVisibles" :key="opcion.id" :value="opcion.etiqueta" />
+        </datalist>
       </label>
+
     </div>
 
     <div class="toolbar-line">
@@ -689,7 +715,8 @@ const exportarExcelYolopago = () => exportar('yolopago', async (ExcelJS, datos, 
             <th>Activador o impulsador</th>
             <th>Cliente o comercio</th>
             <th>Subtipo</th>
-            <th>Ciudad</th>
+            <th>Ciudad (plaza)</th>
+            <th>Municipio</th>
             <th>Estado o resultado</th>
             <th>Acciones</th>
           </tr>
@@ -701,6 +728,7 @@ const exportarExcelYolopago = () => exportar('yolopago', async (ExcelJS, datos, 
             <td>{{ activacion.impulsador || '-' }}</td>
             <td>{{ getClienteComercio(activacion) }}</td>
             <td>{{ activacion.tipo_activacion || '-' }}</td>
+            <td>{{ activacion.plaza_activacion || '-' }}</td>
             <td>{{ getCiudadActivacion(activacion) }}</td>
             <td><span class="resultado-etiqueta" :class="{ 'resultado-error': activacion.hubo_error === true }">{{ getResultado(activacion) }}</span></td>
             <td>
@@ -737,7 +765,7 @@ const exportarExcelYolopago = () => exportar('yolopago', async (ExcelJS, datos, 
               <label v-if="nombresVisible"><span class="field-label">Cédula de identidad</span><input v-model="formularioEdicion.ci_cliente" class="input-texto"></label>
               <label><span class="field-label">Telefono</span><input v-model="formularioEdicion.telefono_cliente" class="input-texto" inputmode="tel"></label>
               <label><span class="field-label">Correo</span><input v-model="formularioEdicion.email_cliente" type="email" class="input-texto"></label>
-              <label><span class="field-label">Ciudad de activación (por GPS)</span><input :value="formularioEdicion.plaza" class="input-texto" disabled></label>
+              <label><span class="field-label">Municipio (por GPS)</span><input :value="formularioEdicion.plaza" class="input-texto" disabled></label>
               <label><span class="field-label">Barrio / zona</span><input v-model="formularioEdicion.zona_activacion" class="input-texto"></label>
               <label><span class="field-label">Categoría</span><select :value="formularioEdicion.tipo_grupo" class="input-texto" @change="cambiarCategoria"><option value="">Selecciona categoría</option><option v-for="categoria in ACTIVATION_CATEGORIES" :key="categoria.key" :value="categoria.key">{{ categoria.label }}</option></select></label>
               <label><span class="field-label">Subtipo</span><select :value="formularioEdicion.tipo_activacion" class="input-texto" :disabled="!formularioEdicion.tipo_grupo" @change="cambiarTipoActivacion"><option value="">Selecciona subtipo</option><option v-if="formularioEdicion.tipo_activacion && !tiposActivacionDisponibles.some((item) => item.key === formularioEdicion.tipo_activacion)" :value="formularioEdicion.tipo_activacion">Histórico: {{ formularioEdicion.tipo_activacion }}</option><option v-for="tipo in tiposActivacionDisponibles" :key="tipo.key" :value="tipo.key">{{ tipo.label }}</option></select></label>

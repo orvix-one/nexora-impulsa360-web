@@ -1,7 +1,6 @@
 // @ts-check
 // YoloPago's Google-Form wording for our internal activation codes. Unknown codes fall through as-is so nothing is silently blank.
 import { inferActivationCategory } from '../../activationEditing.js'
-import { ciudadActivacion } from '../../plazas.js'
 
 export const ETIQUETA_MERCADOS = 'Mercados'
 export const ETIQUETA_TIENDAS = 'Tiendas de barrio (Santa Cruz, La Paz, El Alto)'
@@ -16,10 +15,6 @@ const TIPO_ACTIVACION = {
   no_habilitado: 'No Habilitado',
   limbo: 'Limbo (Configuración de Cuenta)',
   cliente_antiguo: 'Cliente Antiguo',
-}
-
-const CIUDAD = {
-  'Santa Cruz de la Sierra': 'Santa Cruz',
 }
 
 const clave = (valor) => String(valor ?? '').trim().toLowerCase()
@@ -42,10 +37,10 @@ export function etiquetaSubtipo(tipoActivacion) {
   return TIPO_ACTIVACION[clave(original)] ?? original
 }
 
+// The bank's "Ciudad de la activación" is the plaza, not the municipio where the GPS point falls.
 /** @param {Record<string, any>} activacion */
 export function etiquetaCiudad(activacion) {
-  const ciudad = ciudadActivacion(activacion)
-  return CIUDAD[ciudad] ?? ciudad
+  return String(activacion.plaza_activacion ?? '').trim()
 }
 
 export const TIPOS_ACTIVACION_CONOCIDOS = Object.keys(TIPO_ACTIVACION)

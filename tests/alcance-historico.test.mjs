@@ -9,7 +9,7 @@ const liderAjeno = '10000000-0000-0000-0000-000000000009'
 const integrante = '20000000-0000-0000-0000-000000000001'
 const ajeno = '20000000-0000-0000-0000-000000000002'
 
-const filtrosVacios = { plaza: '', distrito: '', impulsador: '', fechaDesde: '', fechaHasta: '' }
+const filtrosVacios = { plaza: '', municipio: null, impulsador: '', fechaDesde: '', fechaHasta: '' }
 
 const filasBase = [
   { id: 'f1', usuario_id: integrante, lider_id_registro: lider },

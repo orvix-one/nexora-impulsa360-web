@@ -14,7 +14,8 @@ const base = {
   created_at: '2026-10-23T16:22:05.524Z',
   fecha_activacion: '2026-10-23',
   tipo_activacion: 'comercio',
-  ciudad_activacion: 'Santa Cruz de la Sierra',
+  ciudad_activacion: 'Cotoca',
+  plaza_activacion: 'Santa Cruz',
   zona_activacion: 'San Jose',
   impulsador: 'Francia Semizo',
   nombres_cliente: 'Eddy Luis',
@@ -45,7 +46,7 @@ test('todo tipo de activación interno tiene etiqueta YoloPago', () => {
   }
 })
 
-test('mercados usa la columna E y la ciudad se abrevia', () => {
+test('mercados usa la columna E y la ciudad es la plaza, no el municipio', () => {
   const fila = aFilaYolopago(base, { urlEvidencia })
   assert.equal(fila.tipoActivacion, 'Mercados')
   assert.equal(fila.tipoMercados, 'Comercio')
@@ -59,7 +60,7 @@ test('mercados usa la columna E y la ciudad se abrevia', () => {
 
 test('tienda de barrio usa la columna D y el tamaño', () => {
   const fila = aFilaYolopago(
-    { ...base, categoria: 'tienda_barrio', tamano_tienda: 'Mediana', tipo_activacion: 'reimpresion_qr', ciudad_activacion: 'La Paz' },
+    { ...base, categoria: 'tienda_barrio', tamano_tienda: 'Mediana', tipo_activacion: 'reimpresion_qr', ciudad_activacion: 'Viacha', plaza_activacion: 'La Paz' },
     { urlEvidencia },
   )
   assert.equal(fila.tipoActivacion, 'Tiendas de barrio (Santa Cruz, La Paz, El Alto)')

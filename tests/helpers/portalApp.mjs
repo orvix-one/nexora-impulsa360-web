@@ -22,6 +22,7 @@ const perfil = (usuario_id, rol, extra = {}) => ({
   ...extra,
 })
 
+export const PLAZAS = { laPaz: 'c0000000-0000-4000-8000-000000000001', elAlto: 'c0000000-0000-4000-8000-000000000002', oruro: 'c0000000-0000-4000-8000-000000000003' }
 export const ACT = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`f${n}`, `a0000000-0000-4000-8000-00000000000${n}`]))
 const fila = (n, extra) => ({
   id: ACT[`f${n}`],
@@ -70,6 +71,8 @@ export function seedTables() {
       created_at: '2026-10-05T10:00:00Z',
       fecha_activacion: '2026-10-05',
       ciudad_activacion: 'la_paz',
+      municipio_id: 1,
+      plaza_base_registro: 'La Paz',
       impulsador: 'Ana Pérez',
       zona_activacion: 'Centro',
       foto_url: 'u1/a.jpg',
@@ -81,6 +84,8 @@ export function seedTables() {
       created_at: '2026-10-04T10:00:00Z',
       fecha_activacion: '2026-10-04',
       ciudad_activacion: 'el_alto',
+      municipio_id: 2,
+      plaza_base_id_registro: PLAZAS.laPaz,
       impulsador: 'Beto Rojas',
       zona_activacion: 'Zona Sur',
       foto_url: 'u2/a.jpg',
@@ -91,6 +96,7 @@ export function seedTables() {
       created_at: '2026-10-03T10:00:00Z',
       fecha_activacion: '2026-10-03',
       ciudad_activacion: 'la_paz',
+      municipio_id: 1,
       impulsador: 'Ana Pérez',
       zona_activacion: 'Sopocachi',
     }),
@@ -100,6 +106,7 @@ export function seedTables() {
       created_at: '2026-10-03T10:00:00Z',
       fecha_activacion: '2026-10-03',
       ciudad_activacion: 'oruro',
+      municipio_id: 3,
       impulsador: 'Beto Rojas',
       zona_activacion: 'Centro',
     }),
@@ -109,6 +116,7 @@ export function seedTables() {
       created_at: '2026-10-02T10:00:00Z',
       fecha_activacion: '2026-10-02',
       ciudad_activacion: 'la_paz',
+      municipio_id: 1,
       impulsador: 'Ana Pérez',
       zona_activacion: 'Centro',
       foto_url: 'u1/c.jpg',
@@ -119,11 +127,18 @@ export function seedTables() {
       created_at: '2026-10-01T10:00:00Z',
       fecha_activacion: '2026-10-01',
       ciudad_activacion: null,
+      municipio_id: null,
+      plaza_base_id_registro: PLAZAS.laPaz,
       impulsador: 'Beto Rojas',
       zona_activacion: 'Zona Sur',
     }),
   ]
-  return { activadores, activador_roles, activaciones, plazas: [{ id: 'p1', nombre: 'La Paz', activa: true }] }
+  const plaza_municipios = [
+    { plaza_id: PLAZAS.laPaz, municipio_id: 1 },
+    { plaza_id: PLAZAS.elAlto, municipio_id: 2 },
+    { plaza_id: PLAZAS.oruro, municipio_id: 3 },
+  ]
+  return { activadores, activador_roles, activaciones, plaza_municipios, plazas: [{ id: 'p1', nombre: 'La Paz', activa: true }] }
 }
 
 export function tokensFor() {

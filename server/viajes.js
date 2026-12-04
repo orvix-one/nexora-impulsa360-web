@@ -56,13 +56,14 @@ export async function cargarMunicipios(supabase) {
   const departamentoPorProvincia = new Map((provincias.data ?? []).map((p) => [p.id, p.departamento_id]))
   const departamentoNombre = new Map((departamentos.data ?? []).map((d) => [d.id, d.nombre]))
   const plazaNombre = new Map((plazas.data ?? []).map((p) => [p.id, p.nombre]))
-  const plazaPorMunicipio = new Map((plazaMunicipios.data ?? []).map((pm) => [pm.municipio_id, plazaNombre.get(pm.plaza_id) ?? null]))
+  const plazaPorMunicipio = new Map((plazaMunicipios.data ?? []).map((pm) => [pm.municipio_id, pm.plaza_id]))
   return (municipios.data ?? []).map((municipio) => ({
     id: municipio.id,
     codigo_ine: municipio.codigo_ine,
     nombre: nombreMunicipio(municipio),
     departamento: departamentoNombre.get(departamentoPorProvincia.get(municipio.provincia_id)) ?? null,
-    plaza: plazaPorMunicipio.get(municipio.id) ?? null,
+    plaza: plazaNombre.get(plazaPorMunicipio.get(municipio.id)) ?? null,
+    plaza_id: plazaPorMunicipio.get(municipio.id) ?? null,
   }))
 }
 

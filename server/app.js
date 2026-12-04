@@ -9,8 +9,8 @@ import { createR2BackupStorage, createR2Storage, R2_USO_KEY, registrarUsoR2 } fr
 import { createFotoStorage } from './fotoStorage.js'
 import { archivarFotos } from './archivarFotos.js'
 import { abrirFuentePostgres, respaldarDb, RESPALDO_ESTADO_KEY } from './respaldoDb.js'
-import { aplicarFiltrosActivaciones, crearCatalogoCiudades, normalizarFiltros, resolverCiudadesFiltro } from './activacionesFiltros.js'
-import { SELECT_LISTADO_ACTIVACIONES, parsearPagina } from './activacionesListado.js'
+import { aplicarFiltrosActivaciones, normalizarFiltros, resolverMunicipiosDePlaza } from './activacionesFiltros.js'
+import { PLAZA_DEL_MUNICIPIO, SELECT_LISTADO_ACTIVACIONES, conPlazaSinMunicipio, parsearPagina } from './activacionesListado.js'
 import { cargarActivacionesMetricas } from './metricasActivaciones.js'
 import { cargarEventosMetricas } from './metricasEventos.js'
 import { cargarMunicipios, nombresMunicipios, registrarRutasViajes } from './viajes.js'
@@ -1412,17 +1412,14 @@ export function createAdminApiApp({
     const resolvedUsers = users.map((item) => ({ ...item, lider_nombre: leaderNames.get(item.lider_id) ?? null }))
     res.json({ users: withAccessFlag(await attachUserRoles(await enrichUsersWithOrganization(resolvedUsers))) })
   }))
-  const obtenerCiudades = crearCatalogoCiudades(adminSupabase)
   app.get('/portal/activations/page', asyncRoute(async (req, res) => {
-    const filtros = normalizarFiltros(req.query)
+    const filtros = await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query))
     const { page, pageSize } = parsearPagina(req.query)
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
-    const ciudades = await resolverCiudadesFiltro(obtenerCiudades, filtros)
     const construir = (select, options) => {
-      let query = adminSupabase.from('activaciones').select(select, options)
-      query = aplicarFiltrosActivaciones(query, filtros, ciudades)
-      return query && alcance ? aplicarAlcanceLider(query, alcance) : query
+      const query = aplicarFiltrosActivaciones(adminSupabase.from('activaciones').select(select, options), filtros)
+      return alcance ? aplicarAlcanceLider(query, alcance) : query
     }
     const base = construir(SELECT_LISTADO_ACTIVACIONES, { count: 'exact' })
     if (!base) { res.json({ activations: [], total: 0, page, pageSize }); return }
@@ -1438,7 +1435,7 @@ export function createAdminApiApp({
       return
     }
     if (error) { jsonError(res, 500, 'No se pudo obtener activaciones.', error.message); return }
-    res.json({ activations: data ?? [], total: count ?? 0, page, pageSize })
+    res.json({ activations: (data ?? []).map(conPlazaSinMunicipio), total: count ?? 0, page, pageSize })
   }))
 
   app.get('/portal/metrics/activations', asyncRoute(async (req, res) => {
@@ -1476,7 +1473,7 @@ export function createAdminApiApp({
   app.get('/portal/activations/export-rows', asyncRoute(async (req, res) => {
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
-    const rows = await fetchActivaciones(adminSupabase, normalizarFiltros(req.query), alcance)
+    const rows = await fetchActivaciones(adminSupabase, await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query)), alcance)
     const conCorreo = await attachActivationCreatorEmail(adminSupabase, rows)
     sinCache(res)
     res.json({
@@ -1493,14 +1490,14 @@ export function createAdminApiApp({
     if (!esUuid(id)) { jsonError(res, 400, 'Identificador de activacion invalido.'); return }
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
-    let query = adminSupabase.from('activaciones').select('*').eq('id', id)
+    let query = adminSupabase.from('activaciones').select(`*, municipio:municipio_id(${PLAZA_DEL_MUNICIPIO})`).eq('id', id)
     if (alcance) query = aplicarAlcanceLider(query, alcance)
     if (!query) { jsonError(res, 404, 'Activacion no encontrada.'); return }
     const { data, error } = await query.maybeSingle()
     if (error) { jsonError(res, 500, 'No se pudo obtener la activacion.', error.message); return }
     if (!data) { jsonError(res, 404, 'Activacion no encontrada.'); return }
     try {
-      const conCorreo = await attachActivationCreatorEmail(adminSupabase, [data])
+      const conCorreo = await attachActivationCreatorEmail(adminSupabase, [conPlazaSinMunicipio(data)])
       const [activation] = await attachActivationSignedPhotos(fotoStorage, activacionesBucket, conCorreo, env.EVIDENCE_LINK_SECRET)
       res.json({ activation })
     } catch (photoError) {

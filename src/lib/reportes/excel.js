@@ -31,7 +31,8 @@ const departamento = (fila) => fila.municipio?.provincia?.departamento?.nombre ?
  */
 export const COLUMNAS_EXCEL = [
   ['Fecha de la Activación', (fila) => aFechaExcelLaPaz(fila.created_at) || aFechaSolo(fila.fecha_activacion), FORMATO_FECHA],
-  ['Ciudad', (fila) => etiquetaCiudadActivacion(fila)],
+  ['Ciudad (plaza)', (fila) => fila.plaza_activacion],
+  ['Municipio', (fila) => etiquetaCiudadActivacion(fila)],
   ['Departamento', departamento],
   ['Zona de Activación', (fila) => fila.zona_activacion],
   ['Origen del Barrio', (fila) => etiquetaOrigenZona(fila.zona_fuente)],
@@ -63,7 +64,6 @@ export const COLUMNAS_EXCEL = [
   ['Descripción del Error', (fila) => fila.descripcion_error],
   ['Créditos', (fila) => fila.creditos ? 'Si' : 'No'],
   ['Remesas', (fila) => fila.remesas ? 'Si' : 'No'],
-  ['Plaza Base', (fila) => fila.plaza_base_registro],
   ['Equipo', (fila) => equipo(fila)],
   ['Facturador', (fila) => fila.facturador_nombre_registro],
   ['Líder Vigente', (fila) => fila.lider_nombre_registro],

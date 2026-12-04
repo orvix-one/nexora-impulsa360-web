@@ -383,7 +383,7 @@ input[type='checkbox']:disabled {
 }
 
 .filtros-activaciones {
-  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
 }
 
 .filtros-lista {
@@ -444,6 +444,10 @@ input[type='checkbox']:disabled {
   outline: none;
   border-color: rgba(23, 105, 255, 0.52);
   box-shadow: 0 0 0 3px rgba(23, 105, 255, 0.15);
+}
+
+.input-texto[aria-invalid='true'] {
+  border-color: #d9536b;
 }
 
 .toolbar-line {

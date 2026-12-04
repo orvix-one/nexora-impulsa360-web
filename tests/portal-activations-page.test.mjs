@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SELECT_LISTADO_ACTIVACIONES } from '../server/activacionesListado.js'
-import { ACT, TOKENS, startPortal } from './helpers/portalApp.mjs'
+import { ACT, PLAZAS, TOKENS, startPortal } from './helpers/portalApp.mjs'
 
 async function conPortal(fn) {
   const portal = await startPortal()
@@ -39,7 +39,8 @@ test('/page devuelve solo las columnas del listado', () =>
   conPortal(async ({ get }) => {
     const { activations } = await json(await get('/portal/activations/page?pageSize=1', TOKENS.admin))
     const columnas = Object.keys(activations[0])
-    assert.deepEqual([...columnas].sort(), SELECT_LISTADO_ACTIVACIONES.split(',').sort())
+    const esperadas = SELECT_LISTADO_ACTIVACIONES.split(',').filter((c) => !c.startsWith('municipio:')).concat('plaza_activacion')
+    assert.deepEqual([...columnas].sort(), esperadas.sort())
     assert.ok(!columnas.includes('latitud') && !columnas.includes('foto_url') && !columnas.includes('lider_id_registro'))
   }))
 
@@ -54,18 +55,18 @@ test('/page acota pageSize y devuelve vacio fuera de rango con el total', () =>
 
 test('/page aplica filtros en servidor y el total refleja el filtro', () =>
   conPortal(async ({ get }) => {
-    const ciudad = await json(await get('/portal/activations/page?plaza=la%20paz', TOKENS.admin))
-    assert.deepEqual(ids(ciudad), [ACT.f1, ACT.f3, ACT.f5])
-    assert.equal(ciudad.total, 3)
+    const plaza = await json(await get(`/portal/activations/page?plaza=${PLAZAS.laPaz}`, TOKENS.admin))
+    assert.deepEqual(ids(plaza), [ACT.f1, ACT.f3, ACT.f5, ACT.f6], 'f2 ocurrio en El Alto aunque guarde La Paz; f6 no tiene municipio')
+    assert.equal(plaza.total, 4)
 
-    const sinCiudad = await json(await get('/portal/activations/page?plaza=sin%20ciudad', TOKENS.admin))
-    assert.deepEqual(ids(sinCiudad), [ACT.f6])
+    const municipio = await json(await get('/portal/activations/page?municipio=2', TOKENS.admin))
+    assert.deepEqual(ids(municipio), [ACT.f2])
 
-    const combinado = await json(await get('/portal/activations/page?impulsador=ANA&distrito=centro&fechaDesde=2026-10-03', TOKENS.admin))
+    const combinado = await json(await get('/portal/activations/page?impulsador=ANA&municipio=1&fechaDesde=2026-10-04', TOKENS.admin))
     assert.deepEqual(ids(combinado), [ACT.f1])
 
-    const nada = await json(await get('/portal/activations/page?plaza=zzz', TOKENS.admin))
-    assert.deepEqual([nada.activations.length, nada.total], [0, 0])
+    const invalida = await json(await get('/portal/activations/page?plaza=la%20paz', TOKENS.admin))
+    assert.equal(invalida.total, 6, 'una plaza que no es id se ignora')
   }))
 
 test('/page: el lider solo ve su alcance, tambien al filtrar', () =>
@@ -73,10 +74,10 @@ test('/page: el lider solo ve su alcance, tambien al filtrar', () =>
     const todo = await json(await get('/portal/activations/page', TOKENS.lider))
     assert.deepEqual(ids(todo), [ACT.f1, ACT.f2, ACT.f5])
     assert.equal(todo.total, 3)
-    const filtrado = await json(await get('/portal/activations/page?plaza=oruro', TOKENS.lider))
+    const filtrado = await json(await get(`/portal/activations/page?plaza=${PLAZAS.oruro}`, TOKENS.lider))
     assert.deepEqual(filtrado.activations, [], 'f4 (oruro) pertenece a otro lider')
-    const sinCiudad = await json(await get('/portal/activations/page?plaza=sin%20ciudad', TOKENS.lider))
-    assert.deepEqual(sinCiudad.activations, [], 'f6 (sin ciudad) no es del equipo del lider')
+    const laPaz = await json(await get(`/portal/activations/page?plaza=${PLAZAS.laPaz}`, TOKENS.lider))
+    assert.deepEqual(ids(laPaz), [ACT.f1, ACT.f5], 'f3 y f6 no son del equipo del lider')
   }))
 
 test('/:id devuelve la fila completa con correo y fotos firmadas solo de esa fila', () =>
@@ -117,7 +118,7 @@ test('/export-rows devuelve el corte filtrado completo con enlaces de evidencia 
     assert.ok('lider_id_registro' in f1)
     assert.equal(supabase.calls.sign.length, 0)
 
-    const filtrado = await json(await get('/portal/activations/export-rows?plaza=la%20paz&fechaDesde=2026-10-03', TOKENS.admin))
+    const filtrado = await json(await get(`/portal/activations/export-rows?plaza=${PLAZAS.laPaz}&fechaDesde=2026-10-03`, TOKENS.admin))
     assert.deepEqual(ids(filtrado).sort(), [ACT.f1, ACT.f3].sort())
 
     const invertido = await json(await get('/portal/activations/export-rows?fechaDesde=2026-10-05&fechaHasta=2026-10-04', TOKENS.admin))
@@ -129,7 +130,7 @@ test('/export-rows devuelve el corte filtrado completo con enlaces de evidencia 
 
 test('el conteo de /page coincide con las filas de la exportación para los mismos filtros', () =>
   conPortal(async ({ get }) => {
-    const query = 'plaza=la%20paz&impulsador=ana&fechaDesde=2026-10-02&fechaHasta=2026-10-05'
+    const query = `plaza=${PLAZAS.laPaz}&impulsador=ana&fechaDesde=2026-10-02&fechaHasta=2026-10-05`
     const pagina = await json(await get(`/portal/activations/page?${query}`, TOKENS.admin))
     const exportacion = await json(await get(`/portal/activations/export-rows?${query}`, TOKENS.admin))
     assert.equal(pagina.total, exportacion.activations.length)

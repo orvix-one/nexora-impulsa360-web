@@ -2,26 +2,27 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   aplicarFiltrosActivaciones,
-  ciudadesQueCoinciden,
-  crearCatalogoCiudades,
   escaparLike,
   normalizarFiltros,
-  resolverCiudadesFiltro,
+  resolverMunicipiosDePlaza,
 } from '../server/activacionesFiltros.js'
-import { parsearPagina } from '../server/activacionesListado.js'
-import { etiquetaCiudadActivacion, normalizarPlazaClave } from '../src/lib/plazas.js'
+import { conPlaza, conPlazaSinMunicipio, parsearPagina } from '../server/activacionesListado.js'
+import { municipioPorEtiqueta, opcionesMunicipio } from '../src/lib/filtrosTerritorio.js'
 import { createFakeSupabase } from './helpers/fakeSupabase.mjs'
 
-const vacios = { plaza: '', distrito: '', impulsador: '', fechaDesde: '', fechaHasta: '' }
+const LA_PAZ = 'c0000000-0000-4000-8000-000000000001'
+const EL_ALTO = 'c0000000-0000-4000-8000-000000000002'
+const vacios = { plaza: '', municipio: null, impulsador: '', fechaDesde: '', fechaHasta: '' }
 
-test('normalizarFiltros: recorta, deja solo fecha y ordena un rango invertido', () => {
-  assert.deepEqual(normalizarFiltros({ plaza: ' La Paz ', fechaDesde: '2026-10-09T10:00:00Z', fechaHasta: '2026-10-01' }), {
+test('normalizarFiltros: recorta, deja solo fecha, ordena un rango invertido e ignora ids invalidos', () => {
+  assert.deepEqual(normalizarFiltros({ plaza: ` ${LA_PAZ} `, municipio: '12', fechaDesde: '2026-10-09T10:00:00Z', fechaHasta: '2026-10-01' }), {
     ...vacios,
-    plaza: 'La Paz',
+    plaza: LA_PAZ,
+    municipio: 12,
     fechaDesde: '2026-10-01',
     fechaHasta: '2026-10-09',
   })
-  assert.deepEqual(normalizarFiltros({ fechaDesde: 'no-es-fecha', impulsador: 5 }), vacios)
+  assert.deepEqual(normalizarFiltros({ plaza: 'La Paz', municipio: '1;drop', fechaDesde: 'no-es-fecha', impulsador: 5 }), vacios)
 })
 
 test('escaparLike neutraliza comodines de LIKE', () => {
@@ -35,82 +36,63 @@ test('parsearPagina acota page y pageSize', () => {
   assert.deepEqual(parsearPagina({ page: 'x', pageSize: '0' }), { page: 1, pageSize: 50 })
 })
 
-// Oraculo: la regla que aplicaba el navegador.
-const normalizeText = (v) => (typeof v === 'string' ? v.trim().toLowerCase() : '')
-function filtroNavegador(rows, f) {
-  const plaza = normalizarPlazaClave(f.plaza)
-  const distrito = normalizeText(f.distrito)
-  const impulsador = normalizeText(f.impulsador)
-  return rows.filter((row) => {
-    const fecha = String(row.fecha_activacion ?? '').slice(0, 10)
-    return (
-      (!plaza || normalizarPlazaClave(etiquetaCiudadActivacion(row)).includes(plaza)) &&
-      (!distrito || normalizeText(row.zona_activacion).includes(distrito)) &&
-      (!impulsador || normalizeText(row.impulsador).includes(impulsador)) &&
-      (!f.fechaDesde || (fecha && fecha >= f.fechaDesde)) &&
-      (!f.fechaHasta || (fecha && fecha <= f.fechaHasta))
-    )
-  })
-}
-
 const filas = [
-  { id: 1, ciudad_activacion: 'la_paz', zona_activacion: 'Centro', impulsador: 'Ana Pérez', fecha_activacion: '2026-10-05' },
-  { id: 2, ciudad_activacion: 'La Paz', zona_activacion: 'Sopocachi', impulsador: 'ana pérez', fecha_activacion: '2026-10-04' },
-  { id: 3, ciudad_activacion: 'el-alto', zona_activacion: 'Ciudad Satélite', impulsador: 'Beto', fecha_activacion: '2026-10-03' },
-  { id: 4, ciudad_activacion: 'santa cruz', zona_activacion: '100%_zona', impulsador: 'Carla', fecha_activacion: '2026-10-02' },
-  { id: 5, ciudad_activacion: null, zona_activacion: null, impulsador: 'Diego', fecha_activacion: '2026-10-01' },
-  { id: 6, ciudad_activacion: '', zona_activacion: 'Centro', impulsador: 'Eva', fecha_activacion: '2026-09-30' },
-  { id: 7, ciudad_activacion: 'Ciudad "Rara", (x)', zona_activacion: 'Norte', impulsador: 'Fer', fecha_activacion: '2026-09-29' },
+  { id: 1, municipio_id: 10, plaza_base_id_registro: LA_PAZ, zona_activacion: 'Centro', impulsador: 'Ana Pérez', fecha_activacion: '2026-10-05' },
+  { id: 2, municipio_id: 11, plaza_base_id_registro: LA_PAZ, zona_activacion: 'Sopocachi', impulsador: 'ana pérez', fecha_activacion: '2026-10-04' },
+  { id: 3, municipio_id: 20, plaza_base_id_registro: LA_PAZ, zona_activacion: 'Senkata', impulsador: 'Beto', fecha_activacion: '2026-10-03' },
+  { id: 4, municipio_id: null, plaza_base_id_registro: LA_PAZ, zona_activacion: '100%_zona', impulsador: 'Carla', fecha_activacion: '2026-10-02' },
+  { id: 5, municipio_id: null, plaza_base_id_registro: EL_ALTO, zona_activacion: null, impulsador: 'Diego', fecha_activacion: '2026-10-01' },
+]
+const plaza_municipios = [
+  { plaza_id: LA_PAZ, municipio_id: 10 },
+  { plaza_id: LA_PAZ, municipio_id: 11 },
+  { plaza_id: EL_ALTO, municipio_id: 20 },
 ]
 
-async function filtroServidor(entrada) {
-  const filtros = normalizarFiltros(entrada)
-  const supabase = createFakeSupabase({ tables: { activaciones: filas } })
-  const ciudades = await resolverCiudadesFiltro(crearCatalogoCiudades(supabase), filtros)
-  const query = aplicarFiltrosActivaciones(supabase.from('activaciones').select('*'), filtros, ciudades)
-  if (!query) return []
-  return (await query).data.map((row) => row.id)
+async function filtrar(entrada) {
+  const supabase = createFakeSupabase({ tables: { activaciones: filas, plaza_municipios } })
+  const filtros = await resolverMunicipiosDePlaza(supabase, normalizarFiltros(entrada))
+  return (await aplicarFiltrosActivaciones(supabase.from('activaciones').select('*'), filtros)).data.map((row) => row.id)
 }
 
-test('el filtro en servidor devuelve las mismas filas que el filtro del navegador', async () => {
-  const casos = [
-    {},
-    { plaza: 'la paz' },
-    { plaza: 'LA_PAZ' },
-    { plaza: 'alto' },
-    { plaza: 'sin ciudad registrada' },
-    { plaza: 'sin ciudad' },
-    { plaza: 'rara' },
-    { plaza: 'inexistente' },
-    { distrito: 'centro' },
-    { distrito: '%' },
-    { distrito: '100%' },
-    { impulsador: 'ANA' },
-    { fechaDesde: '2026-10-02', fechaHasta: '2026-10-04' },
-    { fechaDesde: '2026-10-04', fechaHasta: '2026-10-02' },
-    { plaza: 'la paz', distrito: 'centro', impulsador: 'ana', fechaDesde: '2026-10-05' },
-  ]
-  for (const caso of casos) {
-    const esperado = filtroNavegador(filas, normalizarFiltros(caso)).map((row) => row.id)
-    assert.deepEqual(await filtroServidor(caso), esperado, JSON.stringify(caso))
-  }
+test('la plaza sigue al municipio y solo sin municipio usa la plaza guardada', async () => {
+  assert.deepEqual(await filtrar({ plaza: LA_PAZ }), [1, 2, 4], 'la 3 guarda La Paz pero ocurrio en un municipio de El Alto')
+  assert.deepEqual(await filtrar({ plaza: EL_ALTO }), [3, 5])
 })
 
-test('ciudadesQueCoinciden: null sin consulta y sin coincidencias devuelve conjunto vacio', () => {
-  assert.equal(ciudadesQueCoinciden(['la_paz'], ''), null)
-  assert.deepEqual(ciudadesQueCoinciden(['la_paz'], 'zzz'), { valores: [], incluirNulos: false })
+test('municipio, impulsador y fechas se combinan', async () => {
+  assert.deepEqual(await filtrar({}), [1, 2, 3, 4, 5])
+  assert.deepEqual(await filtrar({ municipio: '11' }), [2])
+  assert.deepEqual(await filtrar({ impulsador: '%' }), [])
+  assert.deepEqual(await filtrar({ impulsador: 'ANA', fechaDesde: '2026-10-05', fechaHasta: '2026-10-04' }), [1, 2])
+  assert.deepEqual(await filtrar({ plaza: LA_PAZ, municipio: '20' }), [])
 })
 
-test('el catalogo de ciudades se consulta una vez dentro del TTL y se refresca despues', async () => {
-  const supabase = createFakeSupabase({ tables: { activaciones: filas } })
-  let ahora = 0
-  const obtener = crearCatalogoCiudades(supabase, { ttlMs: 1000, now: () => ahora })
-  const [a, b] = await Promise.all([obtener(), obtener()])
-  assert.deepEqual(a, b)
-  assert.equal(supabase.calls.from.length, 1, 'consultas en vuelo se comparten')
-  await obtener()
-  assert.equal(supabase.calls.from.length, 1, 'dentro del TTL no consulta')
-  ahora = 2000
-  await obtener()
-  assert.equal(supabase.calls.from.length, 2, 'vencido el TTL vuelve a consultar')
+test('la plaza de la fila sale del municipio y cae a la guardada sin municipio', () => {
+  const municipio = { plaza_municipios: { plaza: { nombre: 'Cochabamba' } } }
+  assert.equal(conPlaza({ municipio, plaza_base_registro: 'Santa Cruz' }).plaza_activacion, 'Cochabamba')
+  assert.equal(conPlaza({ municipio: null, plaza_base_registro: 'Santa Cruz' }).plaza_activacion, 'Santa Cruz')
+  assert.equal(conPlaza({}).plaza_activacion, '')
+  assert.deepEqual(conPlazaSinMunicipio({ id: 1, municipio }), { id: 1, plaza_activacion: 'Cochabamba' })
+})
+
+const municipios = [
+  { id: 1, nombre: 'Sacaba', departamento: 'Cochabamba', plaza_id: 'cbba' },
+  { id: 2, nombre: 'Quillacollo', departamento: 'Cochabamba', plaza_id: 'cbba' },
+  { id: 3, nombre: 'San Ramón', departamento: 'Santa Cruz', plaza_id: 'scz' },
+  { id: 4, nombre: 'San Ramon', departamento: 'Beni', plaza_id: 'tdd' },
+]
+
+test('opcionesMunicipio acota a la plaza y desambigua nombres repetidos con el departamento', () => {
+  assert.deepEqual(opcionesMunicipio(municipios, 'cbba'), [{ id: 2, etiqueta: 'Quillacollo' }, { id: 1, etiqueta: 'Sacaba' }])
+  assert.deepEqual(opcionesMunicipio(municipios, 'scz'), [{ id: 3, etiqueta: 'San Ramón' }])
+  assert.deepEqual(opcionesMunicipio(municipios, '').map((o) => o.etiqueta).slice(2), ['San Ramon (Beni)', 'San Ramón (Santa Cruz)'])
+})
+
+test('municipioPorEtiqueta reconoce la etiqueta sin tildes ni mayusculas y nada mas', () => {
+  const opciones = opcionesMunicipio(municipios, '')
+  assert.equal(municipioPorEtiqueta(opciones, ' sacaba '), 1)
+  assert.equal(municipioPorEtiqueta(opciones, 'san ramon (santa cruz)'), 3)
+  assert.equal(municipioPorEtiqueta(opciones, 'Saca'), null)
+  assert.equal(municipioPorEtiqueta(opciones, ''), null)
 })
