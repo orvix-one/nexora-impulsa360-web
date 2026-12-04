@@ -27,6 +27,22 @@ function celdaEnlace(ruta, urlEvidencia) {
   return url ? { text: url, hyperlink: url } : ''
 }
 
+/**
+ * Offline activations reach the server on a later day, so their receive time says nothing about when they happened.
+ * @param {Record<string, any>} activacion
+ */
+export function sincronizoOtroDia(activacion) {
+  const recibida = aFechaExcelLaPaz(activacion.created_at)
+  const dia = String(activacion.fecha_activacion ?? '').slice(0, 10)
+  return Boolean(recibida && aFechaSolo(dia)) && recibida.toISOString().slice(0, 10) !== dia
+}
+
+/** @param {Record<string, any>} activacion */
+function horaActivacion(activacion) {
+  if (sincronizoOtroDia(activacion)) return aFechaSolo(activacion.fecha_activacion)
+  return aFechaExcelLaPaz(activacion.created_at) || aFechaSolo(activacion.fecha_activacion)
+}
+
 /** @param {...unknown} partes */
 function unir(...partes) {
   return partes.map((parte) => String(parte ?? '').trim()).filter(Boolean).join(' - ')
@@ -41,7 +57,8 @@ export function aFilaYolopago(activacion, { urlEvidencia }) {
   const tienda = esTiendaBarrio(activacion)
   const subtipo = etiquetaSubtipo(activacion.tipo_activacion)
   return {
-    marcaTemporal: aFechaExcelLaPaz(activacion.created_at),
+    horaActivacion: horaActivacion(activacion),
+    horaSincronizacion: aFechaExcelLaPaz(activacion.created_at),
     tipoActivacion: etiquetaTipoActivacionGeneral(activacion),
     tamanoTienda: tienda ? (activacion.tamano_tienda ?? activacion.tipo_tienda ?? '') : '',
     tipoTienda: tienda ? subtipo : '',
@@ -50,7 +67,6 @@ export function aFilaYolopago(activacion, { urlEvidencia }) {
     ciudad: etiquetaCiudad(activacion),
     zona: activacion.zona_activacion ?? '',
     activador: activacion.impulsador ?? '',
-    fecha: aFechaSolo(activacion.fecha_activacion),
     nombres: activacion.nombres_cliente ?? '',
     apellidos: activacion.apellidos_cliente ?? '',
     cedula: numeroSiEsSeguro(activacion.ci_cliente),

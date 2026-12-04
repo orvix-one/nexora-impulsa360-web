@@ -31,9 +31,9 @@ const base = {
 
 test('los encabezados son los de las columnas visibles del reporte del banco', () => {
   assert.deepEqual(COLUMNAS_YOLOPAGO.map((c) => c.header), [
-    'Marca temporal', 'Tipo de Activación', 'Tamaño de la tienda', 'Tipo de Activación Tienda de Barrio',
+    'Fecha de activación', 'Fecha de sincronización', 'Tipo de Activación', 'Tamaño de la tienda', 'Tipo de Activación Tienda de Barrio',
     'Tipo de Activación Mercados', 'Tipo de Comercio', 'Ciudad de la activación', 'Zona Activacion Final',
-    'Nombre Activador Final', 'Fecha de la activación', 'Nombre (s)*', 'Apellidos', 'Cédula de Identidad',
+    'Nombre Activador Final', 'Nombre (s)*', 'Apellidos', 'Cédula de Identidad',
     'Teléfono celular ', '¿Hubo algún error?', 'Especifique que tipo de error ', 'Fotografía',
     'Comprobante Cash In', 'Creditos', 'Remesas',
   ])
@@ -71,11 +71,17 @@ test('tienda de barrio usa la columna D y el tamaño', () => {
 })
 
 test('fechas en hora de La Paz y cédula con cero inicial queda como texto', () => {
-  const fila = aFilaYolopago({ ...base, ci_cliente: '0000', created_at: '2026-10-31T03:30:00Z' }, { urlEvidencia })
-  assert.equal(fila.marcaTemporal.toISOString(), '2026-10-30T23:30:00.000Z')
-  assert.equal(fila.fecha.toISOString(), '2026-10-23T00:00:00.000Z')
+  const fila = aFilaYolopago({ ...base, ci_cliente: '0000', fecha_activacion: '2026-10-30', created_at: '2026-10-31T03:30:00Z' }, { urlEvidencia })
+  assert.equal(fila.horaActivacion.toISOString(), '2026-10-30T23:30:00.000Z')
+  assert.equal(fila.horaSincronizacion.toISOString(), '2026-10-30T23:30:00.000Z')
   assert.equal(fila.cedula, '0000')
   assert.equal(fila.telefono, 67378866)
+})
+
+test('activación sincronizada otro día muestra solo su fecha como hora de activación', () => {
+  const fila = aFilaYolopago({ ...base, fecha_activacion: '2026-12-04', created_at: '2026-12-05T13:10:00Z' }, { urlEvidencia })
+  assert.equal(fila.horaActivacion.toISOString(), '2026-12-04T00:00:00.000Z')
+  assert.equal(fila.horaSincronizacion.toISOString(), '2026-12-05T09:10:00.000Z')
 })
 
 test('enlaces de evidencia solo cuando hay foto y error combina tipo y descripción', () => {
@@ -90,15 +96,18 @@ test('enlaces de evidencia solo cuando hay foto y error combina tipo y descripci
 })
 
 test('el libro generado tiene la hoja, los encabezados y neutraliza fórmulas', async () => {
-  const buffer = await generarReporteYolopago(ExcelJS, [{ ...base, nombres_cliente: '=HYPERLINK("x")' }], { urlEvidencia })
+  const sincronizadaDespues = { ...base, created_at: '2026-10-24T13:00:00Z' }
+  const buffer = await generarReporteYolopago(ExcelJS, [{ ...base, nombres_cliente: '=HYPERLINK("x")' }, sincronizadaDespues], { urlEvidencia })
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(buffer)
   const hoja = workbook.getWorksheet(HOJA_YOLOPAGO)
-  assert.equal(hoja.rowCount, 2)
+  assert.equal(hoja.rowCount, 3)
   assert.equal(hoja.getRow(1).getCell(14).value, 'Teléfono celular ')
   assert.equal(hoja.getRow(2).getCell(11).value, `'=HYPERLINK("x")`)
   assert.equal(hoja.getRow(2).getCell(17).value.hyperlink, 'https://portal.test/evidencia/1/principal/abc')
   assert.equal(hoja.getRow(2).getCell(1).numFmt, 'm/d/yyyy h:mm:ss')
+  assert.equal(hoja.getRow(2).getCell(2).numFmt, 'm/d/yyyy h:mm:ss')
+  assert.equal(hoja.getRow(3).getCell(1).numFmt, 'm/d/yyyy')
 })
 
 test('nombre de archivo por quincena o rango', () => {

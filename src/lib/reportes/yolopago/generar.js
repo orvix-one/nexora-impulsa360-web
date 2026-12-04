@@ -1,8 +1,8 @@
 // @ts-check
 import { neutralizeSpreadsheetFormula } from '../../exportSafety.js'
-import { aFilaYolopago } from './adaptador.js'
+import { aFilaYolopago, sincronizoOtroDia } from './adaptador.js'
 import { nombreArchivoReporte } from '../nombreArchivo.js'
-import { COLUMNAS_YOLOPAGO } from './columnas.js'
+import { COLUMNAS_YOLOPAGO, FORMATO_SOLO_FECHA } from './columnas.js'
 
 export const HOJA_YOLOPAGO = 'Hoja 1'
 
@@ -29,6 +29,7 @@ export async function generarReporteYolopago(ExcelJS, activaciones, opciones) {
       Object.entries(fila).map(([clave, valor]) => [clave, neutralizeSpreadsheetFormula(valor)]),
     )
     const agregada = hoja.addRow(celdas)
+    if (sincronizoOtroDia(activacion)) agregada.getCell('horaActivacion').numFmt = FORMATO_SOLO_FECHA
     agregada.eachCell((celda) => {
       if (celda.value && typeof celda.value === 'object' && 'hyperlink' in celda.value) {
         celda.font = { ...FUENTE, color: { argb: 'FF0000FF' }, underline: true }
