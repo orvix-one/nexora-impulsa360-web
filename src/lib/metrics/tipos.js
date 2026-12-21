@@ -123,3 +123,5 @@
  * @property {number} salidas
  * @property {number} comercios
  */
+
+export {}

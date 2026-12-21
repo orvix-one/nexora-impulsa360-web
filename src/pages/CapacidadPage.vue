@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
 import { notifyError } from '../lib/feedback'
-import InfoTip from './InfoTip.vue'
+import InfoTip from '../components/InfoTip.vue'
 
 const RESPALDO_VENCIDO_MS = 36 * 60 * 60 * 1000
 

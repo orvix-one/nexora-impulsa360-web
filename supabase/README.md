@@ -26,6 +26,7 @@ supabase db push --dry-run --db-url "$DB_URL"  # list pending migrations
 supabase db push --db-url "$DB_URL"            # apply pending migrations
 node scripts/restaurar-respaldo-en-dev.mjs     # DEV = latest prod backup, PII replaced, at the backup's schema version
 supabase migration list --db-url "$DB_URL"     # migration history of the loaded env
+npm run gen:types                              # refresh supabase/database.types.ts after applying
 ```
 
 Testing a migration on real data: restore the backup in DEV → `db push` → check with `psql`. To roll DEV back, restore again.

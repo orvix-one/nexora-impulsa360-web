@@ -115,6 +115,7 @@ export const COLUMNAS_VIAJES = [
   ['Activaciones por Día', (v) => v.activacionesPorDia],
 ]
 
+/** @type {Partial<import('exceljs').Border>} */
 const BORDE = { style: 'thin', color: { argb: 'FFDCE8F4' } }
 
 /**

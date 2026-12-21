@@ -84,7 +84,10 @@ export function limpiarAmbito(filtros, ambito) {
   for (const { key, ambito: propio } of FILTROS) if (propio === ambito) Object.assign(filtros, { [key]: vacios[key] })
 }
 
-/** @param {Record<string, unknown>} query vue-router `route.query`. @returns {Filtros} */
+/**
+ * @param {Record<string, unknown>} query vue-router `route.query`.
+ * @returns {Filtros}
+ */
 export function filtrosDesdeQuery(query) {
   /** @type {Record<string, string | string[]>} */
   const filtros = filtrosVacios()
@@ -262,8 +265,8 @@ export function construirOpciones(ctx) {
       if (equipos.has(key)) continue
       const sintetico = {
         equipo_id_registro: equipo.id,
-        equipo_numero_registro: equipo.numero,
-        equipo_nombre_registro: equipo.nombre,
+        equipo_numero_registro: /** @type {string | number | null} */ (equipo.numero),
+        equipo_nombre_registro: /** @type {string | null} */ (equipo.nombre),
       }
       equipos.set(key, { key, nombre: equipoEtiqueta(sintetico, key, ctx) })
     }

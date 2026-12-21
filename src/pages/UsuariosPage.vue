@@ -10,7 +10,7 @@ import {
   requestPasswordConfirmation,
 } from '../lib/feedback'
 import { containsNormalized, contarRegistros } from '../lib/textUtils'
-import { deduplicarPlazas, deduplicarPlazasCatalogo, mismaPlaza } from '../lib/plazas'
+import { deduplicarPlazasCatalogo, mismaPlaza } from '../lib/plazas'
 import {
   esRol,
   estaActivo,
@@ -33,8 +33,6 @@ const filtroEstado = ref('')
 const filtroPlaza = ref('')
 const filtroEquipoId = ref('')
 const organizacion = ref({
-  available: false,
-  message: '',
   plazas: [],
   equipos: [],
   facturadores: [],
@@ -45,14 +43,9 @@ const modalInhabilitar = ref(false)
 const usuarioAInhabilitar = ref(null)
 const motivoInhabilitar = ref('')
 
-const lideresActivos = computed(() =>
-  usuarios.value.filter((u) => esRol(u, 'lider') && estaActivo(u)),
-)
 const plazasCatalogo = computed(() => deduplicarPlazasCatalogo(organizacion.value.plazas))
 const plazas = computed(() =>
-  organizacion.value.available
-    ? plazasCatalogo.value.map((p) => ({ value: p.nombre, nombre: p.nombre }))
-    : deduplicarPlazas(usuarios.value.map(plazaDe)),
+  plazasCatalogo.value.map((p) => ({ value: p.nombre, nombre: p.nombre })),
 )
 const equiposFiltro = computed(() =>
   organizacion.value.equipos
@@ -278,7 +271,7 @@ onMounted(cargarUsuarios)
             </option>
           </select></label
         >
-        <label v-if="organizacion.available"
+        <label
           ><span class="field-label">Equipo</span
           ><select v-model="filtroEquipoId" class="input-texto">
             <option value="">Todos</option>
@@ -364,7 +357,6 @@ onMounted(cargarUsuarios)
       :usuario="formulario.usuario"
       :organizacion="organizacion"
       :plazas="plazasCatalogo"
-      :lideres="lideresActivos"
       :lider-por-equipo="liderPorEquipo"
       :ocupado="procesando"
       @cerrar="formulario = null"

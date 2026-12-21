@@ -22,7 +22,7 @@ import { municipioEnSeleccion } from './territorio.js'
 
 const CLAVE = Symbol('metricas')
 
-/** @param {Record<string, string>} a @param {Record<string, string>} b */
+/** @param {Record<string, string | string[]>} a @param {Record<string, string | string[]>} b */
 const mismaQuery = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 export function proveerMetricas() {

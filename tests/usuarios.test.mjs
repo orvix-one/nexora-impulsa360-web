@@ -18,9 +18,8 @@ test('valida la nueva contrasena al cambiarla', () => {
 })
 
 test('el payload lleva contrasena solo al registrar y normaliza el correo', () => {
-  const opciones = { organizacionDisponible: true }
-  assert.equal(payloadUsuario(nuevo(), { ...opciones, esNuevo: true }).password, 'Segura#2026x')
-  const edicion = payloadUsuario(nuevo(), { ...opciones, esNuevo: false })
+  assert.equal(payloadUsuario(nuevo(), { esNuevo: true }).password, 'Segura#2026x')
+  const edicion = payloadUsuario(nuevo(), { esNuevo: false })
   assert.equal('password' in edicion, false)
   assert.equal(edicion.email, 'ana@mail.com')
   assert.equal(edicion.equipo_id, '')
@@ -63,7 +62,7 @@ test('el equipo principal siempre es uno de los equipos del activador', () => {
 
 test('el payload envia el principal y todos los equipos del activador', () => {
   const form = { ...nuevo(), equipo_id: 'e2', equipos_activador: ['e1', 'e2'] }
-  const payload = payloadUsuario(form, { organizacionDisponible: true, esNuevo: false })
+  const payload = payloadUsuario(form, { esNuevo: false })
   assert.deepEqual([payload.equipo_id, payload.equipos_activador], ['e2', ['e1', 'e2']])
   assert.equal('puede_activar' in payload, false)
 })

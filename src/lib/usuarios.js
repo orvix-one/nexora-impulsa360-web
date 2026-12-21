@@ -163,25 +163,24 @@ export function validarFormulario(form, { esNuevo }) {
 
 /**
  * @param {FormularioUsuario} form
- * @param {{ organizacionDisponible: boolean, esNuevo: boolean }} opciones
+ * @param {{ esNuevo: boolean }} opciones
  */
-export function payloadUsuario(form, { organizacionDisponible, esNuevo }) {
+export function payloadUsuario(form, { esNuevo }) {
   /** @type {Record<string, unknown>} */
   const payload = {
     email: normalizeEmail(form.email),
     nombre: form.nombre.trim(),
     plaza: form.plaza?.trim() ?? '',
     roles: [...form.roles],
-    lider_id: !organizacionDisponible && esRol(form, 'activador') ? form.lider_id || null : null,
+    lider_id: null,
   }
   if (esNuevo) payload.password = form.password
-  if (organizacionDisponible && esRol(form, 'activador')) {
+  if (esRol(form, 'activador')) {
     payload.equipo_id = form.equipo_id
     payload.equipos_activador = [...form.equipos_activador]
   }
-  if (organizacionDisponible && esRol(form, 'lider')) payload.equipo_ids = form.equipo_ids ?? []
-  if (organizacionDisponible && esRol(form, 'facturador'))
-    payload.facturador_equipo_ids = form.facturador_equipo_ids ?? []
+  if (esRol(form, 'lider')) payload.equipo_ids = form.equipo_ids ?? []
+  if (esRol(form, 'facturador')) payload.facturador_equipo_ids = form.facturador_equipo_ids ?? []
   return payload
 }
 

@@ -155,6 +155,7 @@ export function tokensFor() {
 export const TEST_ENV = {
   SUPABASE_URL: 'http://supabase.test',
   SUPABASE_SERVICE_ROLE_KEY: 'service-role-test',
+  VITE_SUPABASE_ANON_KEY: 'anon-test',
   EVIDENCE_LINK_SECRET: 'secreto-de-prueba',
 }
 

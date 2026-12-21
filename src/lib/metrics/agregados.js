@@ -94,10 +94,12 @@ export function calcularDashboard({ activaciones, ctx, filtros: seleccion, hoy, 
   const activadoresUnicos = new Set()
   const nombresTerritorio = new Map()
   const nombresActivador = new Map([['none', 'Sin activador']])
-  const nombresTipo = new Map([
-    ['none', 'Sin especificar'],
-    ...TIPOS_FUNCIONALES.map((t) => [tipoKey({ tipo_activacion: t.tecnico }), t.nombre]),
-  ])
+  const nombresTipo = new Map(
+    /** @type {[string, string][]} */ ([
+      ['none', 'Sin especificar'],
+      ...TIPOS_FUNCIONALES.map((t) => [tipoKey({ tipo_activacion: t.tecnico }), t.nombre]),
+    ]),
+  )
   const nombresLider = new Map()
   for (const item of activaciones) {
     const fecha = fechaRegistro(item)

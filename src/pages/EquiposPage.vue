@@ -5,7 +5,7 @@ import { notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation 
 import { deduplicarPlazasCatalogo } from '../lib/plazas'
 import { contarRegistros } from '../lib/textUtils'
 
-const catalogo = ref({ available: false, message: '', equipos: [], plazas: [], facturadores: [] })
+const catalogo = ref({ equipos: [], plazas: [], facturadores: [] })
 const usuarios = ref([])
 const loading = ref(false)
 const procesando = ref(false)
@@ -121,8 +121,7 @@ onMounted(cargar)
 <template>
   <section class="view-page">
     <header class="view-header"><p class="view-kicker">Organizacion</p><h1 class="view-title">Equipos</h1><p class="view-description">Gestiona equipos estables, responsables e historial de liderazgo.</p></header>
-    <p v-if="catalogo.message" class="panel-empty">{{ catalogo.message }}</p>
-    <div v-if="catalogo.available" class="forms-grid">
+    <div class="forms-grid">
       <div class="formulario-registro"><h2 class="subtitulo">Crear equipo</h2><form class="formulario-campos" @submit.prevent="crear">
         <input v-model.number="nuevo.numero" type="number" min="1" step="1" class="input-texto" placeholder="Número de equipo">
         <select v-model="nuevo.plaza_id" class="input-texto"><option value="">Plaza</option><option v-for="item in plazasCatalogo" :key="item.id" :value="item.id">{{ item.nombre }}</option></select>
@@ -131,7 +130,7 @@ onMounted(cargar)
       </form></div>
     </div>
     <p v-if="loading">Cargando equipos...</p>
-    <div v-else-if="catalogo.available" class="panel-card tabla-contenedor">
+    <div v-else class="panel-card tabla-contenedor">
       <div class="toolbar-line"><h2 class="subtitulo subtitulo-inline">Equipos registrados</h2><span class="meta-pill">{{ contarRegistros(catalogo.equipos.length) }}</span></div>
       <div class="table-wrap modulo-table-wrap"><table><thead><tr><th>Número</th><th>Plaza</th><th>Líder actual</th><th>Facturador</th><th>Integrantes</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
         <tr v-for="team in catalogo.equipos" :key="team.id">

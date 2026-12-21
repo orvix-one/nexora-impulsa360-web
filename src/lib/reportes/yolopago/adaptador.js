@@ -34,7 +34,8 @@ function celdaEnlace(ruta, urlEvidencia) {
 export function sincronizoOtroDia(activacion) {
   const recibida = aFechaExcelLaPaz(activacion.created_at)
   const dia = String(activacion.fecha_activacion ?? '').slice(0, 10)
-  return Boolean(recibida && aFechaSolo(dia)) && recibida.toISOString().slice(0, 10) !== dia
+  if (!recibida || !aFechaSolo(dia)) return false
+  return recibida.toISOString().slice(0, 10) !== dia
 }
 
 /** @param {Record<string, any>} activacion */

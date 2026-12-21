@@ -57,12 +57,12 @@ const routes = [
   { path: '/lugares', redirect: { path: '/eventos', query: { pestana: 'lugares' } } },
   {
     path: '/notificaciones',
-    component: () => import('./components/Notificaciones.vue'),
+    component: () => import('./pages/NotificacionesPage.vue'),
     meta: { admin: true },
   },
   {
     path: '/capacidad',
-    component: () => import('./components/Capacidad.vue'),
+    component: () => import('./pages/CapacidadPage.vue'),
     meta: { admin: true },
   },
 ]

@@ -23,13 +23,13 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - Photos are served through HMAC evidence links; the service-role key never reaches the client. New photos live in Cloudflare R2 (`r2:` prefix in `foto_url`/`foto_cash_in`); a nightly cron (`server/archivarFotos.js`) moves older ones out of the Supabase bucket.
 - Pure logic lives in `src/lib` and `server/*.js`; HTTP tests run the real app against `tests/helpers/fakeSupabase.mjs`.
 - Database changes need approval and go through `supabase/migrations/` (workflow in `supabase/README.md`). Never edit the schema in the SQL Editor.
-- Deploy is a push to `main` (Vercel): run test, lint and build first.
+- Deploy is a push to `main` (Vercel): run test, lint, typecheck and build first. `vercel.json` sets the security headers (CSP, frame, HSTS) for the SPA; the API sets its own.
 
 ## Progressive cleanup
 
 Clean up as you go; never in a sweep. Do not reformat lines you did not change.
 
-- **Touch a file:** add `// @ts-check` on line 1 to `.js` files in `src/lib` and `server` (editor-only, no tsc script) and fix what the editor flags in your change. Add JSDoc (`@param`, `@returns`, shared `@typedef`) to the exported functions you change. Use `@ts-expect-error <reason>`, never `@ts-ignore`. If the file is too noisy, skip it and say so in the PR.
+- **Touch a file:** add `// @ts-check` on line 1 to `.js` files in `src/lib` and `server` and keep `npm run typecheck` green. DB row types come from `supabase/database.types.ts` (`npm run gen:types`). Add JSDoc (`@param`, `@returns`, shared `@typedef`) to the exported functions you change. Use `@ts-expect-error <reason>`, never `@ts-ignore`. If the file is too noisy, skip it and say so in the PR.
 - **Refactor a file:** move logic out of `.vue` into a pure `src/lib/<feature>/*.js`; the SFC only wires state to components. Tests import those modules, never SFC source text.
 - **Rewrite most of a file:** run `npx prettier --write <file>`. Templates: one element per line, components under ~200 lines, UI that repeats (cards, columns, filters) driven by a config array instead of repeated markup.
 - Reference example: `src/lib/metrics/` and `src/components/metrics/` (config in `filtros.js`, `tarjetas.js`, `ranking.js`).

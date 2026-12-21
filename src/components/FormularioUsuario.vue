@@ -23,7 +23,6 @@ const props = defineProps({
   usuario: { type: Object, default: null },
   organizacion: { type: Object, required: true },
   plazas: { type: Array, required: true },
-  lideres: { type: Array, required: true },
   liderPorEquipo: { type: Function, required: true },
   ocupado: { type: Boolean, default: false },
 })
@@ -51,7 +50,6 @@ onMounted(async () => {
     eliminable.value = false
   }
 })
-const conOrganizacion = computed(() => props.organizacion.available)
 const opcionesEquipo = computed(() =>
   props.organizacion.equipos
     .filter((equipo) => equipo.activo)
@@ -121,10 +119,7 @@ async function guardar() {
   }
   guardando.value = true
   try {
-    const body = payloadUsuario(form.value, {
-      organizacionDisponible: conOrganizacion.value,
-      esNuevo,
-    })
+    const body = payloadUsuario(form.value, { esNuevo })
     if (esNuevo) await apiRequest('/admin/users', { method: 'POST', body })
     else await apiRequest(`/admin/users/${props.usuario.usuario_id}`, { method: 'PATCH', body })
     notifySuccess(esNuevo ? 'Usuario registrado.' : 'Usuario actualizado.')
@@ -163,9 +158,6 @@ async function guardar() {
         </button>
       </header>
       <form class="detalle-body" @submit.prevent="guardar">
-        <p v-if="organizacion.message" class="panel-empty">
-          {{ organizacion.message }}
-        </p>
         <section class="detalle-section formulario-campos">
           <label>
             <span class="field-label">Nombre completo</span>
@@ -204,60 +196,41 @@ async function guardar() {
         </section>
         <section v-if="esRol(form, 'activador')" class="detalle-section formulario-campos">
           <h4>Activador</h4>
-          <template v-if="conOrganizacion">
-            <span class="field-label">Equipos donde activa</span>
-            <SelectorActivadores
-              v-model="form.equipos_activador"
-              :opciones="opcionesEquipo"
-              placeholder="Buscar equipo"
-            />
-            <small v-if="!form.equipos_activador.length" class="viaje-nota"
-              >Sin equipo: queda con organización pendiente.</small
+          <span class="field-label">Equipos donde activa</span>
+          <SelectorActivadores
+            v-model="form.equipos_activador"
+            :opciones="opcionesEquipo"
+            placeholder="Buscar equipo"
+          />
+          <small v-if="!form.equipos_activador.length" class="viaje-nota"
+            >Sin equipo: queda con organización pendiente.</small
+          >
+          <label v-if="equiposActivador.length > 1">
+            <span class="field-label">Equipo principal</span>
+            <select v-model="form.equipo_id" class="input-texto">
+              <option v-for="equipo in equiposActivador" :key="equipo.id" :value="equipo.id">
+                {{ equipo.nombre }} · {{ equipo.detalle }}
+              </option>
+            </select>
+            <small class="viaje-nota"
+              >Se usa por defecto en la app. Líder: {{ liderPorEquipo(form.equipo_id) }}</small
             >
-            <label v-if="equiposActivador.length > 1">
-              <span class="field-label">Equipo principal</span>
-              <select v-model="form.equipo_id" class="input-texto">
-                <option v-for="equipo in equiposActivador" :key="equipo.id" :value="equipo.id">
-                  {{ equipo.nombre }} · {{ equipo.detalle }}
-                </option>
-              </select>
-              <small class="viaje-nota"
-                >Se usa por defecto en la app. Líder: {{ liderPorEquipo(form.equipo_id) }}</small
-              >
-            </label>
-            <small v-else-if="form.equipo_id" class="viaje-nota"
-              >Líder: {{ liderPorEquipo(form.equipo_id) }}</small
-            >
-          </template>
-          <template v-else>
-            <label>
-              <span class="field-label">Plaza base</span>
-              <input v-model="form.plaza" class="input-texto" />
-            </label>
-            <label>
-              <span class="field-label">Líder</span>
-              <select v-model="form.lider_id" class="input-texto">
-                <option value="">Sin líder</option>
-                <option v-for="lider in lideres" :key="lider.usuario_id" :value="lider.usuario_id">
-                  {{ lider.nombre }}
-                </option>
-              </select>
-            </label>
-          </template>
+          </label>
+          <small v-else-if="form.equipo_id" class="viaje-nota"
+            >Líder: {{ liderPorEquipo(form.equipo_id) }}</small
+          >
         </section>
         <section v-if="esRol(form, 'lider')" class="detalle-section formulario-campos">
           <h4>Líder</h4>
-          <template v-if="conOrganizacion">
-            <span class="field-label">Equipos liderados (opcional)</span>
-            <SelectorActivadores
-              v-model="form.equipo_ids"
-              :opciones="opcionesEquipo"
-              placeholder="Buscar equipo"
-            />
-          </template>
+          <span class="field-label">Equipos liderados (opcional)</span>
+          <SelectorActivadores
+            v-model="form.equipo_ids"
+            :opciones="opcionesEquipo"
+            placeholder="Buscar equipo"
+          />
         </section>
         <section
-          v-if="esRol(form, 'facturador') && conOrganizacion"
+          v-if="esRol(form, 'facturador')"
           class="detalle-section formulario-campos"
         >
           <h4>Equipos facturados (opcional)</h4>

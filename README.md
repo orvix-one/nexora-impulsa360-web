@@ -29,6 +29,7 @@ Variables backend (API admin):
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `VITE_SUPABASE_ANON_KEY` (la misma del SPA; la API la usa en consultas con el JWT del usuario móvil)
 - `ADMIN_API_PORT` (opcional, por defecto `8787`)
 - `ADMIN_API_CORS_ORIGIN` (opcional, por defecto `http://localhost:5173,http://localhost:5174`)
 - `ADMIN_STORAGE_BUCKET_ACTIVACIONES` (opcional, por defecto usa `VITE_STORAGE_BUCKET_ACTIVACIONES` o `fotos-activaciones`)

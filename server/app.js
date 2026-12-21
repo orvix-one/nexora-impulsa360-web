@@ -63,6 +63,8 @@ const ACTIVATION_EDITABLE_FIELDS = new Set([
   'hubo_error',
 ])
 const ALLOWED_STORE_SIZES = new Set(['Pequeña', 'Mediana', 'Grande'])
+const PORTAL_USER_COLUMNS = 'usuario_id,auth_user_id,nombre,email,plaza,plaza_base,plaza_id,estado,rol,lider_id,equipo_id,organizacion_pendiente'
+const ADMIN_USER_COLUMNS = `${PORTAL_USER_COLUMNS},inhabilitado_at,motivo_inhabilitacion`
 const ALLOWED_USER_ROLES = new Set(['activador', 'lider', 'facturador', 'administrador', 'banco'])
 const USER_ROLE_PRIORITY = ['administrador', 'lider', 'banco', 'facturador', 'activador']
 
@@ -87,6 +89,7 @@ const ALLOWED_USER_STATES = new Set(['activo', 'inhabilitado'])
 const REQUIRED_ENV = [
   'SUPABASE_URL',
   'SUPABASE_SERVICE_ROLE_KEY',
+  'VITE_SUPABASE_ANON_KEY',
   'EVIDENCE_LINK_SECRET',
 ]
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -185,13 +188,6 @@ function isValidEmail(value) {
 
 function isStrongPassword(value) {
   return typeof value === 'string' && value.length >= 10 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value)
-}
-
-function isMissingOrganizationSchema(error) {
-  const code = String(error?.code ?? '')
-  const message = String(error?.message ?? '').toLowerCase()
-  return ['42P01', 'PGRST200', 'PGRST202', 'PGRST204', 'PGRST205'].includes(code) ||
-    message.includes('schema cache') || message.includes('does not exist') || message.includes('could not find the table')
 }
 
 export function resolvePort(rawValue) {
@@ -772,7 +768,7 @@ export function createAdminApiApp({
     ? configuredRetentionDays
     : ARCHIVE_DEFAULT_RETENTION_DAYS
   // auth.uid()-based SQL helpers (e.g. puede_leer_foto_activacion_equipo) must run with the caller's JWT, not the service role.
-  const createUserSupabase = injectedCreateUserSupabase ?? ((token) => createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+  const createUserSupabase = injectedCreateUserSupabase ?? ((token) => createClient(env.SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   }))
@@ -911,24 +907,12 @@ export function createAdminApiApp({
               .in('activador_id', userIds).lte('inicio', now).gt('fin', now).is('cancelado_at', null)
             : Promise.resolve({ data: [], error: null }),
         ])
-      if (teamsError && teamIds.length) {
-        const legacyTeams = await adminSupabase.from('equipos')
-          .select('id,numero,nombre,facturador_id,lider_actual_id').in('id', teamIds)
-        teams = legacyTeams.data
-        teamsError = legacyTeams.error
-      }
       if (teamsError || tripsError) return users
 
-      let { data: ledTeams, error: ledTeamsError } = userIds.length
+      const { data: ledTeams, error: ledTeamsError } = userIds.length
         ? await adminSupabase.from('equipos')
           .select('id,numero,nombre,facturador_id,lider_actual_id,plaza_id,activo').in('lider_actual_id', userIds)
         : { data: [], error: null }
-      if (ledTeamsError && userIds.length) {
-        const legacyLedTeams = await adminSupabase.from('equipos')
-          .select('id,numero,nombre,facturador_id,lider_actual_id,activo').in('lider_actual_id', userIds)
-        ledTeams = legacyLedTeams.data
-        ledTeamsError = legacyLedTeams.error
-      }
       if (ledTeamsError) return users
 
       let linkedBillers = []
@@ -1041,15 +1025,7 @@ export function createAdminApiApp({
       if (!normalizedPlaza) return null
       const { data: plazaRow, error: plazaError } = await adminSupabase.from('plazas')
         .select('id').eq('nombre_normalizado', normalizedPlaza).maybeSingle()
-      if (plazaError) {
-        let legacyQuery = adminSupabase.from('equipos').select('id').eq('activo', true)
-        legacyQuery = leaderId
-          ? legacyQuery.eq('lider_actual_id', leaderId)
-          : legacyQuery.eq('nombre', 'Equipo sin asignar')
-        const { data: legacyTeam, error: legacyError } = await legacyQuery.order('numero').limit(1).maybeSingle()
-        return legacyError ? null : legacyTeam?.id ?? null
-      }
-      if (!plazaRow) return null
+      if (plazaError || !plazaRow) return null
       let query = adminSupabase.from('equipos').select('id').eq('activo', true).eq('plaza_id', plazaRow.id)
       query = leaderId ? query.eq('lider_actual_id', leaderId) : query.eq('nombre', 'Equipo sin asignar')
       const { data, error } = await query.order('numero').limit(1).maybeSingle()
@@ -1066,15 +1042,8 @@ export function createAdminApiApp({
       adminSupabase.from('facturadores').select('id,codigo,nombre,usuario_id,activo').eq('activo', true).order('nombre'),
     ])
     const firstError = plazasResult.error || teamsResult.error || billersResult.error
-    if (firstError) {
-      if (isMissingOrganizationSchema(firstError)) {
-        return { available: false, message: 'El modelo organizacional aun no esta habilitado; se mantiene el esquema anterior.', plazas: [], equipos: [], facturadores: [] }
-      }
-      throw firstError
-    }
+    if (firstError) throw firstError
     return {
-      available: true,
-      message: null,
       plazas: plazasResult.data ?? [],
       equipos: teamsResult.data ?? [],
       facturadores: billersResult.data ?? [],
@@ -1089,11 +1058,7 @@ export function createAdminApiApp({
       p_inicio: new Date().toISOString(),
       p_motivo: 'Actualizacion administrativa de usuario',
     })
-    if (error) {
-      if (isMissingOrganizationSchema(error)) return { available: false }
-      throw error
-    }
-    return { available: true }
+    if (error) throw error
   }
 
   async function syncActivadorTeams(userId, teamIds) {
@@ -1378,11 +1343,7 @@ export function createAdminApiApp({
   }))
   app.get('/portal/plazas', asyncRoute(async (_req, res) => {
     const { data, error } = await adminSupabase.from('plazas').select('id,nombre').eq('activa', true).order('nombre')
-    if (error) {
-      if (isMissingOrganizationSchema(error)) { res.json({ plazas: [] }); return }
-      jsonError(res, 500, 'No se pudo obtener las plazas.', error.message)
-      return
-    }
+    if (error) { jsonError(res, 500, 'No se pudo obtener las plazas.', error.message); return }
     res.json({ plazas: data ?? [] })
   }))
   app.get('/portal/municipios', asyncRoute(async (_req, res) => {
@@ -1391,7 +1352,7 @@ export function createAdminApiApp({
     res.json({ municipios })
   }))
   app.get('/portal/users', asyncRoute(async (req, res) => {
-    let query = adminSupabase.from('activadores').select('*').order('nombre')
+    let query = adminSupabase.from('activadores').select(PORTAL_USER_COLUMNS).order('nombre')
     const { alcance, error: alcanceError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (alcanceError) { jsonError(res, 500, 'No se pudo resolver el alcance del lider.', alcanceError.message); return }
     if (alcance) query = query.in('usuario_id', alcance.userIds)
@@ -1521,7 +1482,7 @@ export function createAdminApiApp({
     asyncRoute(async (_req, res) => {
       const { data, error } = await adminSupabase
         .from('activadores')
-        .select('*')
+        .select(ADMIN_USER_COLUMNS)
         .order('nombre', { ascending: true })
 
       if (error) {
@@ -1562,7 +1523,7 @@ export function createAdminApiApp({
 
       if (esActivador) {
         const options = await loadOrganizationOptions()
-        if (options.available && requestedTeamId) {
+        if (requestedTeamId) {
           const selectedTeam = options.equipos.find((team) => team.id === requestedTeamId && team.activo)
           const selectedPlaza = options.plazas.find((item) => item.id === selectedTeam?.plaza_id)
           if (!selectedTeam || !selectedPlaza) {
@@ -1574,40 +1535,29 @@ export function createAdminApiApp({
           liderId = selectedTeam.lider_actual_id ?? null
           plaza = selectedPlaza.nombre
         }
-        if (options.available) {
-          memberTeamIds = activeTeamIdsOrNull(options, memberTeamIds)
-          if (!memberTeamIds) {
-            jsonError(res, 400, 'Uno o mas equipos del activador no existen o estan inactivos.')
-            return
-          }
+        memberTeamIds = activeTeamIdsOrNull(options, memberTeamIds)
+        if (!memberTeamIds) {
+          jsonError(res, 400, 'Uno o mas equipos del activador no existen o estan inactivos.')
+          return
         }
       }
       if (esActivador && !teamId && req.body?.equipo_id === undefined) teamId = await resolveTeamIdForLeader(liderId, plaza)
 
-      let leaderOrganizationAvailable = false
       if (esLider) {
         const options = await loadOrganizationOptions()
-        leaderOrganizationAvailable = options.available
-        if (options.available) {
-
-          const selectedTeams = options.equipos.filter((team) => requestedTeamIds.includes(team.id))
-          if (selectedTeams.length !== new Set(requestedTeamIds).size) {
-            jsonError(res, 400, 'Uno o mas equipos seleccionados no existen o estan inactivos.')
-            return
-          }
+        const selectedTeams = options.equipos.filter((team) => requestedTeamIds.includes(team.id))
+        if (selectedTeams.length !== new Set(requestedTeamIds).size) {
+          jsonError(res, 400, 'Uno o mas equipos seleccionados no existen o estan inactivos.')
+          return
         }
       }
 
-      let billerOrganizationAvailable = false
       if (esFacturador) {
         const options = await loadOrganizationOptions()
-        billerOrganizationAvailable = options.available
-        if (options.available) {
-          const selectedTeams = options.equipos.filter((team) => requestedBillerTeamIds.includes(team.id) && team.activo)
-          if (selectedTeams.length !== new Set(requestedBillerTeamIds).size) {
-            jsonError(res, 400, 'Uno o mas equipos facturados no existen o estan inactivos.')
-            return
-          }
+        const selectedTeams = options.equipos.filter((team) => requestedBillerTeamIds.includes(team.id) && team.activo)
+        if (selectedTeams.length !== new Set(requestedBillerTeamIds).size) {
+          jsonError(res, 400, 'Uno o mas equipos facturados no existen o estan inactivos.')
+          return
         }
       }
 
@@ -1714,7 +1664,7 @@ export function createAdminApiApp({
         }
       }
 
-      if (esLider && leaderOrganizationAvailable) {
+      if (esLider) {
         try {
           await syncLeaderTeams(created.user.id, requestedTeamIds)
         } catch (error) {
@@ -1724,7 +1674,7 @@ export function createAdminApiApp({
         }
       }
 
-      if (esFacturador && billerOrganizationAvailable) {
+      if (esFacturador) {
         try {
           await syncFacturadorTeams(created.user.id, nombre, requestedBillerTeamIds, true)
         } catch (error) {
@@ -1793,10 +1743,9 @@ export function createAdminApiApp({
 
   app.get('/admin/teams', asyncRoute(async (_req, res) => {
     const options = await loadOrganizationOptions()
-    if (!options.available) { res.json(options); return }
     const { data: members, error } = await adminSupabase.from('activador_equipo_historial')
       .select('activador_id,equipo_id').is('fin', null)
-    if (error && !isMissingOrganizationSchema(error)) {
+    if (error) {
       jsonError(res, 500, 'No se pudo contar los integrantes.', error.message)
       return
     }
@@ -1817,14 +1766,10 @@ export function createAdminApiApp({
       : { data: [], error: null }
     const schemaError = membershipsError || membersError || historyError
     if (schemaError) {
-      if (isMissingOrganizationSchema(schemaError)) {
-        res.json({ available: false, message: 'El detalle de equipos estara disponible despues de habilitar el modelo organizacional.', integrantes: [], historial: [] })
-        return
-      }
       jsonError(res, 500, 'No se pudo cargar el detalle del equipo.', schemaError.message)
       return
     }
-    res.json({ available: true, integrantes: members ?? [], historial: history ?? [] })
+    res.json({ integrantes: members ?? [], historial: history ?? [] })
   }))
 
   app.post('/admin/teams', asyncRoute(async (req, res) => {
@@ -1842,19 +1787,12 @@ export function createAdminApiApp({
     }
     const { data: duplicateTeam, error: duplicateError } = await adminSupabase.from('equipos')
       .select('id').eq('numero', numero).limit(1)
-    if (duplicateError && isMissingOrganizationSchema(duplicateError)) {
-      jsonError(res, 409, 'La gestion de equipos estara disponible cuando se habilite el modelo organizacional.')
-      return
-    }
     if (duplicateError) { jsonError(res, 500, 'No se pudo validar el numero de equipo.', duplicateError.message); return }
     if (duplicateTeam?.length) { jsonError(res, 409, 'Ya existe un equipo con ese numero.'); return }
     const { data: team, error } = await adminSupabase.from('equipos').insert({
       numero, nombre, plaza_id: plazaId, lider_actual_id: null, activo: true,
     }).select('*').single()
-    if (error) {
-      if (isMissingOrganizationSchema(error)) { jsonError(res, 409, 'La gestion de equipos estara disponible cuando se habilite el modelo organizacional.'); return }
-      jsonError(res, 500, 'No se pudo crear el equipo.', error.message); return
-    }
+    if (error) { jsonError(res, 500, 'No se pudo crear el equipo.', error.message); return }
     if (liderId) {
       const { error: leaderError } = await adminSupabase.rpc('asignar_lider_equipo', { p_equipo_id: team.id, p_lider_id: liderId, p_motivo: 'Creacion administrativa de equipo' })
       if (leaderError) {
@@ -1880,10 +1818,6 @@ export function createAdminApiApp({
     }
     const { data: duplicateTeam, error: duplicateError } = await adminSupabase.from('equipos')
       .select('id').eq('numero', numero).neq('id', teamId).limit(1)
-    if (duplicateError && isMissingOrganizationSchema(duplicateError)) {
-      jsonError(res, 409, 'La gestion de equipos estara disponible cuando se habilite el modelo organizacional.')
-      return
-    }
     if (duplicateError) { jsonError(res, 500, 'No se pudo validar el numero de equipo.', duplicateError.message); return }
     if (duplicateTeam?.length) { jsonError(res, 409, 'Ya existe un equipo con ese numero.'); return }
     const { error } = await adminSupabase.rpc('actualizar_equipo_organizacion', {
@@ -1892,7 +1826,6 @@ export function createAdminApiApp({
       p_motivo: 'Edicion administrativa de equipo',
     })
     if (error) {
-      if (isMissingOrganizationSchema(error)) { jsonError(res, 409, 'La gestion de equipos estara disponible cuando se habilite el modelo organizacional.'); return }
       jsonError(res, error.code === '23P01' || error.code === '23505' ? 409 : 500, 'No se pudo actualizar el equipo.', error.message)
       return
     }
@@ -1915,19 +1848,14 @@ export function createAdminApiApp({
     if (failed) { jsonError(res, 500, 'No se pudo verificar relaciones del equipo.', failed.error.message); return }
     if (checks.some((item) => (item.count ?? 0) > 0)) { res.status(409).json({ ok: false, deleted: false, message: 'No se puede eliminar el equipo porque tiene integrantes o historial relacionado. Debe deshabilitarse.' }); return }
 
-    // Siempre realizar baja lógica: inactivar el equipo para preservar historial y relaciones
     const { error: deleteErr } = await adminSupabase.from('equipos').delete().eq('id', teamId)
     if (deleteErr) { jsonError(res, deleteErr.code === '23503' ? 409 : 500, deleteErr.code === '23503' ? 'No se puede eliminar el equipo porque tiene información relacionada. Debe deshabilitarse.' : 'No se pudo eliminar el equipo.', deleteErr.message); return }
     res.json({ ok: true, deleted: true, message: 'Equipo eliminado correctamente.' })
   }))
 
-  // Plazas: listar, editar (activar/desactivar)
   app.get('/admin/plazas', asyncRoute(async (_req, res) => {
     const { data, error } = await adminSupabase.from('plazas').select('id,nombre,nombre_normalizado,activa').order('nombre')
-    if (error) {
-      if (isMissingOrganizationSchema(error)) { jsonError(res, 409, 'El modelo organizacional no esta habilitado.', error.message); return }
-      jsonError(res, 500, 'No se pudo obtener las plazas.', error.message); return
-    }
+    if (error) { jsonError(res, 500, 'No se pudo obtener las plazas.', error.message); return }
     res.json({ plazas: data ?? [] })
   }))
 
@@ -2029,7 +1957,7 @@ export function createAdminApiApp({
       let teamPlazaId = null
       if (esActivador) {
         const options = await loadOrganizationOptions()
-        if (options.available && requestedTeamId) {
+        if (requestedTeamId) {
           const selectedTeam = options.equipos.find((team) => team.id === requestedTeamId && team.activo)
           const selectedPlaza = options.plazas.find((item) => item.id === selectedTeam?.plaza_id)
           if (!selectedTeam || !selectedPlaza) {
@@ -2041,7 +1969,7 @@ export function createAdminApiApp({
           liderId = selectedTeam.lider_actual_id ?? null
           plaza = selectedPlaza.nombre
         }
-        if (options.available && memberTeamIds) {
+        if (memberTeamIds) {
           memberTeamIds = activeTeamIdsOrNull(options, memberTeamIds)
           if (!memberTeamIds) {
             jsonError(res, 409, 'Uno o mas equipos del activador no existen o estan inactivos.')
@@ -2065,19 +1993,14 @@ export function createAdminApiApp({
         }
       }
 
-      let leaderOrganizationAvailable = false
       const shouldSyncLeaderTeams = esLider || (previousRoles.length ? previousRoles.includes('lider') : previousRow.rol === 'lider')
       if (shouldSyncLeaderTeams) {
         const options = await loadOrganizationOptions()
-        leaderOrganizationAvailable = options.available
-        if (options.available) {
-          const effectiveTeamIds = esLider ? requestedTeamIds : []
-
-          const selectedTeams = options.equipos.filter((team) => effectiveTeamIds.includes(team.id))
-          if (selectedTeams.length !== new Set(effectiveTeamIds).size) {
-            jsonError(res, 409, 'La asignacion de equipos del lider no es valida.')
-            return
-          }
+        const effectiveTeamIds = esLider ? requestedTeamIds : []
+        const selectedTeams = options.equipos.filter((team) => effectiveTeamIds.includes(team.id))
+        if (selectedTeams.length !== new Set(effectiveTeamIds).size) {
+          jsonError(res, 409, 'La asignacion de equipos del lider no es valida.')
+          return
         }
       }
 
@@ -2085,11 +2008,9 @@ export function createAdminApiApp({
         ? previousRoles.includes('facturador')
         : previousRow.rol === 'facturador'
       const shouldSyncBillerTeams = esFacturador || hadFacturadorRole
-      let billerOrganizationAvailable = false
       if (shouldSyncBillerTeams) {
         const options = await loadOrganizationOptions()
-        billerOrganizationAvailable = options.available
-        if (options.available && esFacturador) {
+        if (esFacturador) {
           const selectedTeams = options.equipos.filter((team) => requestedBillerTeamIds.includes(team.id) && team.activo)
           if (selectedTeams.length !== new Set(requestedBillerTeamIds).size) {
             jsonError(res, 409, 'La asignacion de equipos del facturador no es valida.')
@@ -2216,25 +2137,21 @@ export function createAdminApiApp({
         try {
           await syncActivadorTeams(userId, esActivador && teamId ? memberTeamIds : [])
         } catch (error) {
-          if (!isMissingOrganizationSchema(error)) {
-            jsonError(res, 409, 'El usuario se actualizo, pero no se pudieron actualizar sus equipos de activador.', error?.message)
-            return
-          }
+          jsonError(res, 409, 'El usuario se actualizo, pero no se pudieron actualizar sus equipos de activador.', error?.message)
+          return
         }
       }
 
       if (shouldSyncLeaderTeams) {
         try {
-          if (leaderOrganizationAvailable) {
-            await syncLeaderTeams(userId, esLider ? requestedTeamIds : [])
-          }
+          await syncLeaderTeams(userId, esLider ? requestedTeamIds : [])
         } catch (error) {
           jsonError(res, 409, 'El usuario se actualizo, pero no se pudieron actualizar sus equipos.', error?.message)
           return
         }
       }
 
-      if (shouldSyncBillerTeams && billerOrganizationAvailable) {
+      if (shouldSyncBillerTeams) {
         try {
           await syncFacturadorTeams(userId, nombre, esFacturador ? requestedBillerTeamIds : [], esFacturador)
         } catch (error) {
@@ -2893,19 +2810,11 @@ export function createAdminApiApp({
     asyncRoute(async (req, res) => {
       const limit = parseLimit(req.query?.limit, { fallback: 60, min: 1, max: 300 })
 
-      let { data: notifications, error: notificationsErr } = await adminSupabase
+      const { data: notifications, error: notificationsErr } = await adminSupabase
         .from('notificaciones')
         .select('id, titulo, mensaje, alcance, usuario_objetivo_id, tipo_audiencia, rol_objetivo, destinatarios_total, creado_por, created_at')
         .order('created_at', { ascending: false })
         .limit(limit)
-
-      if (notificationsErr && isMissingOrganizationSchema(notificationsErr)) {
-        const legacyResult = await adminSupabase.from('notificaciones')
-          .select('id, titulo, mensaje, alcance, usuario_objetivo_id, creado_por, created_at')
-          .order('created_at', { ascending: false }).limit(limit)
-        notifications = legacyResult.data
-        notificationsErr = legacyResult.error
-      }
 
       if (notificationsErr) {
         jsonError(
@@ -3109,23 +3018,11 @@ export function createAdminApiApp({
         creado_por: createdBy,
       }
 
-      let { data: insertedNotification, error: insertNotificationErr } = await adminSupabase
+      const { data: insertedNotification, error: insertNotificationErr } = await adminSupabase
         .from('notificaciones')
         .insert(notificationPayload)
         .select('id, titulo, mensaje, alcance, usuario_objetivo_id, tipo_audiencia, rol_objetivo, destinatarios_total, creado_por, created_at')
         .single()
-
-      if (insertNotificationErr && isMissingOrganizationSchema(insertNotificationErr)) {
-        const legacyPayload = {
-          titulo: title, mensaje: message, alcance: scope,
-          usuario_objetivo_id: audience === 'users' && specificUserIds.length === 1 ? specificUserIds[0] : null,
-          creado_por: createdBy,
-        }
-        const legacyInsert = await adminSupabase.from('notificaciones').insert(legacyPayload)
-          .select('id, titulo, mensaje, alcance, usuario_objetivo_id, creado_por, created_at').single()
-        insertedNotification = legacyInsert.data
-        insertNotificationErr = legacyInsert.error
-      }
 
       if (insertNotificationErr || !insertedNotification?.id) {
         jsonError(
