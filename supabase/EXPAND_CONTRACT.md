@@ -6,10 +6,9 @@ La app no se actualiza sola: "versión mínima" significa que ya no queda en cam
 
 | Objeto | Reemplazo | Buscar | Quitar cuando |
 |---|---|---|---|
-| fotos sin prefijo `r2:` y bucket de Supabase | R2 | `rg "storage\.from\(" App.js lib`; objetos en `storage.objects` | builds ≤ 1.0.34 ya no están en campo, un build quitó el respaldo a Supabase de `lib/upload.js` y `App.js`, el portal ya no responde `fallback: 'supabase'` y el bucket está vacío |
-| `activaciones.tipo_tienda`, `tipo_comercio`, `reactivacion_comercio`, `estado_sync`, `creado_en` | — | `rg "<columna>"` en app y web | la app ya no las envía ni lee (el build 92 todavía las envía en `lib/activationRecord.js`) |
-| `activaciones.base_activacion` como fuente de la categoría | `activaciones.categoria` | `rg "inferActivationCategory\|base_activacion"` | builds ≤ 1.0.35 ya no están en campo |
-| `activaciones.es_plaza_temporal`, `plaza_temporal` | `viaje_id`, `evento_id` | `rg "plaza_temporal"` en la app | builds ≤ 1.0.35 ya no están en campo |
-| `activaciones.ciudad_activacion` escrita por la app | `municipio_id` (calculado del GPS) | `rg "ciudad_activacion"` en la app | builds ≤ 1.0.35 ya no están en campo |
-| `plazas.es_ciudad_geografica`, `aliases` (catálogo de ciudades de la app) | `plaza_municipios` | `rg "es_ciudad_geografica"` en app y web | builds ≤ 1.0.36 ya no están en campo |
-| `activadores.puede_activar` | rol `activador` en `activador_roles` | `rg "puede_activar"` en app y web | builds ≤ 1.0.37 ya no están en campo |
+| fotos sin prefijo `r2:` y bucket de Supabase | R2 | `rg "storage\.from\(" App.js lib`; objetos en `storage.objects` | el build mínimo ya no sube ni lista en Supabase (el 93 todavía lo hace en `App.js` y `lib/upload.js`), el portal ya no responde `fallback: 'supabase'` y el bucket está vacío |
+| `activaciones.tipo_tienda`, `tipo_comercio`, `reactivacion_comercio`, `estado_sync`, `creado_en` | — | `rg "<columna>"` en app y web | el build mínimo ya no las envía ni lee (el 93 todavía las envía en `lib/activationRecord.js`) |
+| `activaciones.base_activacion` | `activaciones.categoria` | `rg "base_activacion"` en app y web | el build mínimo ya no la envía (el 93 la escribe en `lib/activationRecord.js`) |
+| `activaciones.es_plaza_temporal`, `plaza_temporal` | `viaje_id`, `evento_id` | `rg "plaza_temporal"` en la app | el build mínimo ya no las envía ni muestra (el 93 las manda con valor por defecto en `FormularioActivacion.js`) |
+| `activadores.puede_activar` | rol `activador` en `activador_roles` | `rg "puede_activar"` en app y web | el build 92 (1.0.37) ya no está en campo |
+| `activadores.rol` (rol principal) | `activador_roles` | `rg "rol legacy\|\.rol\b"` en app; `buildPortalUser` y `resolveUserRoles` en web | el build mínimo ya no lo suma a sus roles (el 93 lo hace en `App.js`) y el portal deja de escribirlo y leerlo |

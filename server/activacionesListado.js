@@ -30,6 +30,7 @@ export function conPlaza(fila) {
 
 /** @param {Record<string, any>} fila */
 export function conPlazaSinMunicipio(fila) {
+  /** @type {Record<string, any>} */
   const resto = conPlaza(fila)
   delete resto.municipio
   return resto
