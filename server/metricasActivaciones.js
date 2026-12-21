@@ -9,7 +9,7 @@ export const SELECT_METRICAS_ACTIVACIONES = [
   'zona_activacion',
   'impulsador',
   'tipo_activacion',
-  'base_activacion',
+  'categoria',
   'nombres_cliente',
   'hubo_error',
   'tipo_comercio',

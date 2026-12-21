@@ -11,7 +11,7 @@
  * @property {string | null} [ciudad_activacion]
  * @property {string | null} [zona_activacion]
  * @property {string | null} [tipo_activacion] Subtype shown in the app (comercio, limbo, transeunte, …).
- * @property {string | null} [base_activacion] Group shown in the app (tienda_barrio, comercio, transeunte, cliente_antiguo).
+ * @property {string | null} [categoria] Group shown in the app (tienda_barrio, comercio, transeunte, cliente_antiguo).
  * @property {string | null} [tipo_comercio]
  * @property {string | null} [tipo_tienda]
  * @property {string | null} [nombre_comercio]

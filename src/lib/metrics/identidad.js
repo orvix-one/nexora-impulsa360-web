@@ -272,13 +272,13 @@ export function clasificacionRegistro(item) {
   return 'Sin clasificación'
 }
 
-const BASES_COMERCIO_NUEVO = ['tienda_barrio', 'comercio']
+const CATEGORIAS_COMERCIO_NUEVO = ['tienda_barrio', 'comercio']
 const TIPOS_COMERCIO_NUEVO = ['comercio', 'limbo']
 
 /** @param {Activacion} item */
 export function esComercioNuevo(item) {
   return (
-    BASES_COMERCIO_NUEVO.includes(normalizado(item.base_activacion)) &&
+    CATEGORIAS_COMERCIO_NUEVO.includes(normalizado(item.categoria)) &&
     TIPOS_COMERCIO_NUEVO.includes(tipoKey(item))
   )
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { seedTables, startPortal, TOKENS, IDS, PLAZAS } from './helpers/portalApp.mjs'
+import { APP_BUILD_MINIMO, URL_TIENDA_APP } from '../server/versionApp.js'
 
 async function conPortal(fn, tables) {
   const portal = await startPortal(tables)
@@ -105,3 +106,9 @@ test('POST /admin/viajes: crea un viaje por activador activo y rechaza el lote s
     assert.equal(supabase.tables.viajes.length, 2)
   }))
 
+test('/movil/version es publico y devuelve el build minimo de la app', () =>
+  conPortal(async ({ get }) => {
+    const version = await get('/movil/version')
+    assert.equal(version.status, 200)
+    assert.deepEqual(await version.json(), { build_minimo: APP_BUILD_MINIMO, url_tienda: URL_TIENDA_APP })
+  }))

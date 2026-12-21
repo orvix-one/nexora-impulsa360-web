@@ -18,6 +18,7 @@ import { registrarRutasLugares } from './lugares.js'
 import { registrarRutasEventos } from './eventos.js'
 import { registrarRutasPlazaMunicipios } from './plazaMunicipios.js'
 import { cambiarAcceso, tieneHistorial } from './usuarios.js'
+import { APP_BUILD_MINIMO, URL_TIENDA_APP } from './versionApp.js'
 import {
   activationClassificationUpdate,
   isCreditosEligible,
@@ -1213,6 +1214,12 @@ export function createAdminApiApp({
     req.movilUser = user
     next()
   }
+
+  // Public: the app checks it before login.
+  app.get('/movil/version', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=300')
+    res.json({ build_minimo: APP_BUILD_MINIMO, url_tienda: URL_TIENDA_APP })
+  })
 
   app.use('/movil', authenticateMovil, createRateLimiter(MOVIL_RATE_LIMIT, (req) => req.movilUser.authUserId))
 

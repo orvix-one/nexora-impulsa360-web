@@ -111,9 +111,9 @@ En Vercel (API serverless) se exponen con prefijo `/api`:
   - Eliminar activaciones individualmente (con confirmacion).
   - Eliminar foto asociada en Storage al borrar la activacion.
 
-## Modulo de Capacidad
+## Modulo de Infraestructura
 
-- Ruta web: `/capacidad`
+- Ruta web: `/infraestructura`
 - Funcionalidad:
   - Uso y disponible de storage.
   - Uso y disponible de base de datos (real si existe RPC, estimado si no).
@@ -121,7 +121,7 @@ En Vercel (API serverless) se exponen con prefijo `/api`:
 
 ## Referencia Plan Free Integrada
 
-El modulo de capacidad toma como referencia por defecto:
+El modulo de infraestructura toma como referencia por defecto:
 - API requests: ilimitadas.
 - MAU: 50.000.
 - Base de datos: 500 MB.

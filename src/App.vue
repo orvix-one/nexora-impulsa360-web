@@ -34,7 +34,7 @@ watch(profile, (value) => {
           <router-link to="/viajes">Viajes</router-link>
           <router-link to="/eventos" :class="{ 'router-link-active': route.path.startsWith('/eventos/') }">Eventos</router-link>
           <router-link to="/notificaciones">Notificaciones</router-link>
-          <router-link to="/capacidad">Capacidad</router-link>
+          <router-link to="/infraestructura">Infraestructura</router-link>
         </template>
       </nav>
       <div v-if="profile" class="topbar-zone session-user">

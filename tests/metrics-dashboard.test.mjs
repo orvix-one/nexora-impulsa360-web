@@ -322,7 +322,7 @@ test('reconoce Cliente antiguo como categoría sin alterar los tipos existentes'
     ...rows[3],
     id: '90000000-0000-0000-0000-000000000001',
     tipo_activacion: 'cliente_antiguo',
-    base_activacion: 'cliente_antiguo',
+    categoria: 'cliente_antiguo',
   }
   const data = [
     ...rows.slice(0, 3),
@@ -587,10 +587,10 @@ test('Comercios cuenta tienda de barrio y comercio con subtipo comercio o limbo'
     ['transeunte', 'comercio', false],
     [null, 'comercio', false],
   ]
-  const data = combinaciones.map(([base, tipo], i) => ({
+  const data = combinaciones.map(([categoria, tipo], i) => ({
     ...rows[0],
     id: `f0000000-0000-0000-0000-${String(i + 1).padStart(12, '0')}`,
-    base_activacion: base,
+    categoria,
     tipo_activacion: tipo,
   }))
   const vm = montar(data)

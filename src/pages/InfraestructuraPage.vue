@@ -111,10 +111,10 @@ onMounted(() => {
 <template>
   <section class="view-page">
     <header class="view-header">
-      <p class="view-kicker">Capacidad y Consumo</p>
-      <h1 class="view-title">Espacio del Proyecto</h1>
+      <p class="view-kicker">Infraestructura</p>
+      <h1 class="view-title">Espacio y respaldos</h1>
       <p class="view-description">
-        Supabase guarda los datos y recibe las fotos nuevas. Cloudflare guarda el archivo de fotos y los respaldos diarios.
+        Supabase guarda los datos. Cloudflare guarda las fotos y los respaldos diarios.
       </p>
       <div class="capacity-toolbar">
         <button class="boton" :disabled="!isAdmin || loadingSummary" @click="cargarResumen">
@@ -125,7 +125,7 @@ onMounted(() => {
     </header>
 
     <p v-if="accessError" class="mensaje-error">{{ accessError }}</p>
-    <p v-else-if="!summary" class="panel-empty">{{ loadingSummary ? 'Cargando...' : 'No hay datos de capacidad disponibles.' }}</p>
+    <p v-else-if="!summary" class="panel-empty">{{ loadingSummary ? 'Cargando...' : 'No hay datos de infraestructura disponibles.' }}</p>
 
     <template v-if="summary">
       <div class="capacity-grid capacity-kpis">

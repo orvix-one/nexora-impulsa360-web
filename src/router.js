@@ -61,10 +61,11 @@ const routes = [
     meta: { admin: true },
   },
   {
-    path: '/capacidad',
-    component: () => import('./pages/CapacidadPage.vue'),
+    path: '/infraestructura',
+    component: () => import('./pages/InfraestructuraPage.vue'),
     meta: { admin: true },
   },
+  { path: '/capacidad', redirect: '/infraestructura' },
 ]
 
 export const router = createRouter({
