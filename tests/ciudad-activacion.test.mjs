@@ -82,7 +82,7 @@ const filasExcel = [
 ]
 
 async function leerExcel(filters) {
-  const rows = await fetchActivaciones(fakeSupabase(filasExcel), { ...filtrosVacios, ...filters })
+  const rows = await fetchActivaciones(fakeSupabase(filasExcel), { ...filtrosVacios, ...filters }, { tipo: 'global' })
   const buffer = await generarExcel(ExcelJS, rows, { urlEvidencia: (ruta) => ruta })
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(buffer)

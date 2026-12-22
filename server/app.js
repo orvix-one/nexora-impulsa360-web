@@ -10,7 +10,7 @@ import { createRateLimiter } from './platform/http/rateLimit.js'
 import { applySecurityHeaders, timingSafeEqualText } from './platform/http/security.js'
 import { isStrongPassword, parseLimit } from './platform/http/validation.js'
 import { fetchActivaciones } from './activacionesExportacion.js'
-import { aplicarAlcanceLider, resolverAlcanceLider } from './alcanceLider.js'
+import { aplicarAlcance, exigirAlcance } from './alcance.js'
 import { resolveMovilUser, resolvePortalUser } from './portalAuth.js'
 import { resolveStorageLocation, resolveStorageObjectPathFromFotoUrl, toR2StoredValue } from './storagePaths.js'
 import { createR2BackupStorage, createR2Storage, R2_USO_KEY, registrarUsoR2 } from './r2.js'
@@ -1078,12 +1078,12 @@ export function createAdminApiApp({
     res.setHeader('Cache-Control', 'private, max-age=3600')
     res.json({ municipios })
   })
+  app.use(['/portal/users', '/portal/activations', '/portal/metrics'], exigirAlcance(adminSupabase, jsonError))
+
   app.get('/portal/users', async (req, res) => {
     let query = adminSupabase.from('activadores').select(PORTAL_USER_COLUMNS).order('nombre')
-    const { alcance, error: alcanceError } = await resolverAlcanceLider(adminSupabase, req.user)
-    if (alcanceError) { jsonError(res, 500, 'No se pudo resolver el alcance del lider.', alcanceError.message); return }
-    if (alcance) query = query.in('usuario_id', alcance.userIds)
-    if (!req.user.isAdmin && req.user.rol === 'banco') query = query.eq('rol', 'activador')
+    if (req.alcance.tipo === 'lider') query = query.in('usuario_id', req.alcance.userIds)
+    if (req.alcance.tipo === 'banco') query = query.eq('rol', 'activador')
     const { data, error } = await query
     if (error) { jsonError(res, 500, 'No se pudo obtener usuarios.', error.message); return }
     const users = data ?? []
@@ -1103,11 +1103,8 @@ export function createAdminApiApp({
   app.get('/portal/activations/page', async (req, res) => {
     const filtros = await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query))
     const { page, pageSize } = parsearPagina(req.query)
-    const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
-    if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
     const construir = (select, options) => {
-      const query = aplicarFiltrosActivaciones(adminSupabase.from('activaciones').select(select, options), filtros)
-      return alcance ? aplicarAlcanceLider(query, alcance) : query
+      return aplicarAlcance(aplicarFiltrosActivaciones(adminSupabase.from('activaciones').select(select, options), filtros), req.alcance)
     }
     const base = construir(SELECT_LISTADO_ACTIVACIONES, { count: 'exact' })
     if (!base) { res.json({ activations: [], total: 0, page, pageSize }); return }
@@ -1127,11 +1124,8 @@ export function createAdminApiApp({
   })
 
   app.get('/portal/metrics/activations', async (req, res) => {
-    const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
-    if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
     const construirConsulta = (select, options) => {
-      const query = adminSupabase.from('activaciones').select(select, options)
-      return alcance ? aplicarAlcanceLider(query, alcance) : query
+      return aplicarAlcance(adminSupabase.from('activaciones').select(select, options), req.alcance)
     }
     let activations
     try {
@@ -1145,11 +1139,9 @@ export function createAdminApiApp({
   })
 
   app.get('/portal/metrics/eventos', async (req, res) => {
-    const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
-    if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
     let eventos
     try {
-      eventos = await cargarEventosMetricas(adminSupabase, alcance)
+      eventos = await cargarEventosMetricas(adminSupabase, req.alcance)
     } catch (error) {
       jsonError(res, 500, 'No se pudo obtener los eventos.', error?.message)
       return
@@ -1159,9 +1151,7 @@ export function createAdminApiApp({
   })
 
   app.get('/portal/activations/export-rows', async (req, res) => {
-    const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
-    if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
-    const rows = await fetchActivaciones(adminSupabase, await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query)), alcance)
+    const rows = await fetchActivaciones(adminSupabase, await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query)), req.alcance)
     const conCorreo = await attachActivationCreatorEmail(adminSupabase, rows)
     noCache(res)
     res.json({
@@ -1176,10 +1166,7 @@ export function createAdminApiApp({
   app.get('/portal/activations/:id', async (req, res) => {
     const id = String(req.params.id ?? '')
     if (!esUuid(id)) { jsonError(res, 400, 'Identificador de activacion invalido.'); return }
-    const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
-    if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
-    let query = adminSupabase.from('activaciones').select(`*, municipio:municipio_id(${PLAZA_DEL_MUNICIPIO})`).eq('id', id)
-    if (alcance) query = aplicarAlcanceLider(query, alcance)
+    const query = aplicarAlcance(adminSupabase.from('activaciones').select(`*, municipio:municipio_id(${PLAZA_DEL_MUNICIPIO})`).eq('id', id), req.alcance)
     if (!query) { jsonError(res, 404, 'Activacion no encontrada.'); return }
     const { data, error } = await query.maybeSingle()
     if (error) { jsonError(res, 500, 'No se pudo obtener la activacion.', error.message); return }

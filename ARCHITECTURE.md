@@ -19,7 +19,7 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 
 - Auth: `authenticate` (`/portal`, `/admin`) verifies the JWT locally with `auth.getClaims` and loads profile + roles in one query into `req.user`; `requireAdmin` guards `/admin`. Admin = `roles` includes `administrador`. No other auth scheme exists.
 - Client: all calls go through `apiRequest`; the token comes from the auth store (set by `onAuthStateChange`). Profile loads once per user; token refreshes do not reload it.
-- Activations endpoints scope leaders with `resolverAlcanceLider` + `aplicarAlcanceLider` and never filter by profile `estado`.
+- Portal data is read through a per-request scope that denies by default (`server/alcance.js`); activations never filter by profile `estado`.
 - Lists are paginated on the server with filters in SQL. Only the detail endpoint signs photos and looks up emails.
 - Order is always `created_at desc, id asc`.
 - Select lists are static; no schema discovery at runtime. The schema is `supabase/migrations/20261029000000_baseline.sql` plus later migrations.
@@ -30,7 +30,7 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 
 ## Naming
 
-- Domain in Spanish: the terms of `supabase/MODELO.md` and the DB (`activacion`, `plaza`, `alcanceLider`, `registrarRutasEventos`), so code, schema and business use the same words.
+- Domain in Spanish: the terms of `supabase/MODELO.md` and the DB (`activacion`, `plaza`, `alcance`, `registrarRutasEventos`), so code, schema and business use the same words.
 - Infrastructure in English: `server/platform/` and generic helpers (`createGuards`, `sign`, `noCache`), which sit next to English APIs (Express, Supabase) and know no domain.
 - UI copy in Spanish; code comments, commits and technical docs in English.
 - Rename only when creating a module or rewriting most of one, never for language alone.

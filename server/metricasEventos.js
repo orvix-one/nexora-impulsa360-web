@@ -1,6 +1,6 @@
 // Catalog of events for the Metrics Eventos tab, limited to what the user's scope can see.
 import { estadoEvento } from '../shared/eventos.js'
-import { aplicarAlcanceLider } from './alcanceLider.js'
+import { aplicarAlcance } from './alcance.js'
 
 const PAGINA = 1000
 
@@ -8,7 +8,7 @@ async function idsEventosConActivacionesEnAlcance(supabase, alcance, candidatos)
   const encontrados = new Set()
   if (!candidatos.length) return encontrados
   for (let desde = 0; ; desde += PAGINA) {
-    const consulta = aplicarAlcanceLider(
+    const consulta = aplicarAlcance(
       supabase.from('activaciones').select('evento_id').in('evento_id', candidatos).order('id').range(desde, desde + PAGINA - 1),
       alcance,
     )
@@ -36,7 +36,7 @@ export async function cargarEventosMetricas(supabase, alcance, ahora = new Date(
   for (const m of miembros.data ?? []) miembrosPorEvento.set(m.evento_id, [...(miembrosPorEvento.get(m.evento_id) ?? []), m])
 
   let visibles = lista
-  if (alcance) {
+  if (alcance.tipo === 'lider') {
     const equipo = new Set(alcance.userIds)
     const conEquipo = new Set(lista.filter((e) => (miembrosPorEvento.get(e.id) ?? []).some((m) => equipo.has(m.activador_id))).map((e) => e.id))
     const porActivaciones = await idsEventosConActivacionesEnAlcance(supabase, alcance, ids.filter((id) => !conEquipo.has(id)))

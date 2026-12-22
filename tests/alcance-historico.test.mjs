@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { aplicarAlcanceLider, expresionAlcanceLider } from '../server/alcanceLider.js'
+import { aplicarAlcance, expresionAlcanceLider } from '../server/alcance.js'
 import { esUuid } from '../shared/uuid.js'
 import { fetchActivaciones } from '../server/activacionesExportacion.js'
 
@@ -59,7 +59,7 @@ test('el equipo actual nunca autoriza sobre filas con snapshot de otro lider', (
   assert.ok(!conEquipo.includes('estado'), 'el estado del perfil no participa en el alcance')
 })
 
-test('aplicarAlcanceLider consulta la expresion o deniega cuando no hay alcance', () => {
+test('aplicarAlcance: global y banco no acotan, lider aplica la expresion y sin alcance lanza', () => {
   const aplicaciones = []
   const query = {
     or(expr) {
@@ -68,13 +68,18 @@ test('aplicarAlcanceLider consulta la expresion o deniega cuando no hay alcance'
     },
   }
 
-  assert.equal(aplicarAlcanceLider(query, null), query)
-  assert.equal(aplicaciones.length, 0, 'el rol sin alcance (admin) mantiene acceso completo')
+  assert.equal(aplicarAlcance(query, { tipo: 'global' }), query)
+  assert.equal(aplicarAlcance(query, { tipo: 'banco' }), query)
+  assert.equal(aplicaciones.length, 0, 'global y banco mantienen acceso completo')
 
-  assert.equal(aplicarAlcanceLider(query, { userIds: [], liderId: 'no-uuid' }), null)
+  assert.throws(() => aplicarAlcance(query, null), /sin alcance/)
+  assert.throws(() => aplicarAlcance(query, undefined), /sin alcance/)
+  assert.throws(() => aplicarAlcance(query, { tipo: 'activador' }), /sin alcance/)
+
+  assert.equal(aplicarAlcance(query, { tipo: 'lider', userIds: [], liderId: 'no-uuid' }), null)
   assert.equal(aplicaciones.length, 0, 'sin expresion resoluble no se consulta')
 
-  assert.equal(aplicarAlcanceLider(query, { userIds: [integrante], liderId: lider }), query)
+  assert.equal(aplicarAlcance(query, { tipo: 'lider', userIds: [integrante], liderId: lider }), query)
   assert.deepEqual(aplicaciones, [expresionAlcanceLider([integrante], lider)])
 })
 
@@ -144,7 +149,7 @@ function fakeSupabase(filas) {
 
 async function exportar(userIds, liderId) {
   const supabase = fakeSupabase(filasBase)
-  const alcance = { userIds, liderId }
+  const alcance = liderId ? { tipo: 'lider', userIds, liderId } : { tipo: 'global' }
   const rows = await fetchActivaciones(supabase, filtrosVacios, alcance)
   return { result: { rowCount: rows.length }, supabase, alcance }
 }
@@ -156,7 +161,7 @@ test('validacion: la exportacion devuelve exactamente el conjunto autorizado del
     [[], lider],
     [null, null],
   ]) {
-    const listado = evaluarExpresion(filasBase, expresionAlcanceLider(userIds, liderId))
+    const listado = liderId ? evaluarExpresion(filasBase, expresionAlcanceLider(userIds, liderId)) : filasBase
     const { result, supabase } = await exportar(userIds, liderId)
     assert.equal(result.rowCount, listado.length, `fila por fila igual al listado (${listado.length})`)
     if (liderId && esUuid(liderId)) {
@@ -188,19 +193,19 @@ const handlersActivaciones = {
   detalle: () => manejador("app.get('/portal/activations/:id'", FIN_HANDLERS_PORTAL),
 }
 
-test('metricas, listado y exportacion resuelven el alcance del lider con el mismo helper y sin excluir por estado', () => {
+test('metricas, listado y exportacion usan el alcance de la request y no excluyen por estado', () => {
   for (const nombre of ['metricas', 'pagina', 'exportRows', 'detalle']) {
     const tramo = handlersActivaciones[nombre]()
-    assert.match(tramo, /resolverAlcanceLider\(adminSupabase, req\.user\)/, `${nombre}: alcance del lider autenticado`)
+    assert.match(tramo, /req\.alcance/, `${nombre}: alcance resuelto por exigirAlcance`)
     assert.doesNotMatch(tramo, /estado/, `${nombre}: el estado (activo/inhabilitado) nunca acota activaciones`)
     assert.doesNotMatch(tramo, /\.in\('usuario_id', ids\)/, `${nombre}: el equipo actual no autoriza por si solo`)
   }
-  assert.match(handlersActivaciones.metricas(), /aplicarAlcanceLider\(query, alcance\)/)
+  assert.match(handlersActivaciones.metricas(), /aplicarAlcance\(adminSupabase\.from\('activaciones'\)\.select\(select, options\), req\.alcance\)/)
 })
 
 test('el helper de alcance deriva el equipo actual y el lider autenticado, sin estado', () => {
-  const alcanceSource = readFileSync(new URL('../server/alcanceLider.js', import.meta.url), 'utf8')
-  const funcion = alcanceSource.slice(alcanceSource.indexOf('export async function resolverAlcanceLider'))
+  const alcanceSource = readFileSync(new URL('../server/alcance.js', import.meta.url), 'utf8')
+  const funcion = alcanceSource.slice(alcanceSource.indexOf('export async function resolverAlcance'), alcanceSource.indexOf('export function exigirAlcance'))
   assert.match(funcion, /\.from\('activadores'\)\.select\('usuario_id'\)\.eq\('lider_id', user\.usuario_id\)/)
   assert.match(funcion, /\.from\('activador_equipo_historial'\)\.select\('activador_id'\)\.in\('equipo_id', equipoIds\)\.is\('fin', null\)/)
   assert.match(funcion, /liderId: user\.usuario_id/)
