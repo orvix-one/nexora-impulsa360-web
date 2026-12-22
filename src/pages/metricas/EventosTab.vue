@@ -7,7 +7,7 @@ import { resolverPeriodo } from '../../lib/metrics/filtros'
 import { formatDecimal, formatNumber, haceCuanto } from '../../lib/metrics/formato'
 import { agruparPorEstado, calcularEventos } from '../../lib/metrics/rendimientoEventos'
 import { useMetricas } from '../../lib/metrics/useMetricas'
-import { containsNormalized } from '../../../shared/texto.js'
+import { containsNormalized } from '../../../shared/text.js'
 
 const { dashboard, datos, hoy, filtros, actualizar } = useMetricas()
 

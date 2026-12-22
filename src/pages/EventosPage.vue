@@ -7,7 +7,7 @@ import {
   cuandoEvento, ESTADOS_EVENTO, etiquetaEstadoEvento, filtrarEventos, opcionesLugar, RADIO_INICIAL, rangoEvento, SIN_LUGAR,
 } from '../../shared/eventos.js'
 import { activadoresElegibles } from '../lib/viajes'
-import { containsNormalized, contarRegistros } from '../../shared/texto.js'
+import { containsNormalized, contarRegistros } from '../../shared/text.js'
 import EditorLugar from '../components/EditorLugar.vue'
 import MapaLugar from '../components/MapaLugar.vue'
 import SelectorActivadores from '../components/SelectorActivadores.vue'

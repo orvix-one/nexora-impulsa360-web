@@ -9,7 +9,7 @@ import {
   requestConfirmation,
   requestPasswordConfirmation,
 } from '../lib/feedback'
-import { containsNormalized, contarRegistros } from '../../shared/texto.js'
+import { containsNormalized, contarRegistros } from '../../shared/text.js'
 import { deduplicarPlazasCatalogo, mismaPlaza } from '../lib/plazas'
 import {
   esRol,

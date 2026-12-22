@@ -1,6 +1,14 @@
 import crypto from 'node:crypto'
 import express from 'express'
-import { crearClienteAdmin, crearClienteUsuario } from './plataforma/supabase.js'
+import { createAdminClient, createUserClient } from './platform/supabase.js'
+import { createGuards } from './platform/auth/guards.js'
+import { sign, hasTokenFormat, verify } from './platform/signedLinks.js'
+import { buildAllowedOrigins, createCors } from './platform/http/cors.js'
+import { handleBodyParseError, jsonError, handleUnexpectedError, noCache } from './platform/http/errors.js'
+import { sanitizeLogDetails } from './platform/http/logs.js'
+import { createRateLimiter } from './platform/http/rateLimit.js'
+import { applySecurityHeaders, timingSafeEqualText } from './platform/http/security.js'
+import { isStrongPassword, parseLimit } from './platform/http/validation.js'
 import { fetchActivaciones } from './activacionesExportacion.js'
 import { aplicarAlcanceLider, resolverAlcanceLider } from './alcanceLider.js'
 import { resolveMovilUser, resolvePortalUser } from './portalAuth.js'
@@ -19,7 +27,7 @@ import { registrarRutasEventos } from './eventos.js'
 import { registrarRutasPlazaMunicipios } from './plazaMunicipios.js'
 import { cambiarAcceso, tieneHistorial } from './usuarios.js'
 import { APP_BUILD_MINIMO, URL_TIENDA_APP } from './versionApp.js'
-import { isValidEmail, normalizeEmail, normalizeText } from '../shared/texto.js'
+import { isValidEmail, normalizeEmail, normalizeText } from '../shared/text.js'
 import { esUuid } from '../shared/uuid.js'
 import {
   activationClassificationUpdate,
@@ -105,7 +113,6 @@ const ADMIN_RATE_LIMIT = Object.freeze({
 const REQUEST_BODY_LIMIT = '1mb'
 const ACTIVATION_PHOTO_MAX_BYTES = 10 * 1024 * 1024
 const EVIDENCE_LINK_TYPES = Object.freeze({ principal: 'foto_url', 'cash-in': 'foto_cash_in' })
-const EVIDENCE_LINK_TOKEN_PATTERN = /^[0-9a-f]{64}$/
 const EVIDENCE_LINK_SIGNED_TTL_SECONDS = 300
 const EVIDENCE_LINK_RATE_LIMIT = Object.freeze({
   windowMs: 60 * 1000,
@@ -128,9 +135,7 @@ const ARCHIVE_PAGE_SIZE = 200
 const ARCHIVE_CONCURRENCY = 6
 
 export function buildEvidenceToken(secret, activacionId, tipo, objectPath) {
-  return crypto.createHmac('sha256', String(secret))
-    .update(`${activacionId}|${tipo}|${objectPath}`, 'utf8')
-    .digest('hex')
+  return sign(secret, activacionId, tipo, objectPath)
 }
 
 export function buildEvidencePath(activacionId, tipo, token) {
@@ -138,11 +143,7 @@ export function buildEvidencePath(activacionId, tipo, token) {
 }
 
 export function verifyEvidenceToken(secret, activacionId, tipo, objectPath, token) {
-  if (!EVIDENCE_LINK_TOKEN_PATTERN.test(String(token ?? ''))) {
-    return false
-  }
-
-  return timingSafeEqualText(String(token), buildEvidenceToken(secret, activacionId, tipo, objectPath))
+  return verify(secret, token, activacionId, tipo, objectPath)
 }
 
 const ACTIVATION_PHOTO_TYPES = Object.freeze({
@@ -176,10 +177,6 @@ function normalizeOrganizationName(value) {
   return normalizeText(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
-function isStrongPassword(value) {
-  return typeof value === 'string' && value.length >= 10 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value)
-}
-
 export function resolvePort(rawValue) {
   const parsedPort = Number(rawValue ?? 8787)
   if (!Number.isInteger(parsedPort) || parsedPort <= 0) {
@@ -194,169 +191,6 @@ function assertRequiredEnv(env) {
       throw new Error(`Falta variable de entorno requerida: ${envName}`)
     }
   }
-}
-
-function buildAllowedOrigins(rawValue) {
-  if (typeof rawValue !== 'string' || !rawValue.trim()) {
-    return DEFAULT_ALLOWED_ORIGINS
-  }
-
-  return rawValue
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean)
-}
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function buildOriginMatcher(pattern) {
-  if (pattern === '*') {
-    return () => true
-  }
-
-  if (!pattern.includes('*')) {
-    return (origin) => origin === pattern
-  }
-
-  const regexPattern = `^${escapeRegex(pattern).replace(/\\\*/g, '.*')}$`
-  const matcherRegex = new RegExp(regexPattern)
-  return (origin) => matcherRegex.test(origin)
-}
-
-function headerFirstValue(value) {
-  if (Array.isArray(value)) {
-    return value[0] ?? ''
-  }
-
-  if (typeof value === 'string') {
-    return value.split(',')[0].trim()
-  }
-
-  return ''
-}
-
-function getRequestOrigin(req) {
-  const forwardedProto = headerFirstValue(req.headers['x-forwarded-proto'])
-  const forwardedHost = headerFirstValue(req.headers['x-forwarded-host'])
-  const host = forwardedHost || headerFirstValue(req.headers.host)
-
-  if (!host) {
-    return null
-  }
-
-  const protocol = forwardedProto || req.protocol || 'http'
-  return `${protocol}://${host}`
-}
-
-function isOriginAllowed(origin, req, allowedOriginMatchers) {
-  if (!origin) {
-    return true
-  }
-
-  if (allowedOriginMatchers.some((matcher) => matcher(origin))) {
-    return true
-  }
-
-  const requestOrigin = getRequestOrigin(req)
-  return Boolean(requestOrigin && requestOrigin === origin)
-}
-
-function sinCache(res) {
-  res.setHeader('Cache-Control', 'private, no-store, max-age=0')
-  res.setHeader('CDN-Cache-Control', 'no-store')
-  res.setHeader('Vercel-CDN-Cache-Control', 'no-store')
-}
-
-function jsonError(res, statusCode, message, details) {
-  if (details) {
-    console.error('[admin-api] Detalle interno:', sanitizeLogDetails(details))
-  }
-
-  const payload = { error: statusCode >= 500 ? 'Error interno del servidor.' : message }
-  if (statusCode >= 500) {
-    payload.requestId = crypto.randomUUID()
-  }
-  res.status(statusCode).json(payload)
-}
-
-function sanitizeLogDetails(details) {
-  if (!details) return null
-  if (typeof details === 'string') return { message: redactSensitiveLogText(details) }
-  if (details instanceof Error) {
-    return {
-      name: details.name,
-      message: typeof details.message === 'string' ? redactSensitiveLogText(details.message) : undefined,
-      code: details.code,
-      status: details.status,
-    }
-  }
-  if (typeof details === 'object') {
-    return {
-      name: details.name,
-      message: typeof details.message === 'string' ? redactSensitiveLogText(details.message) : undefined,
-      code: details.code,
-      status: details.status,
-    }
-  }
-  return { type: typeof details }
-}
-
-function redactSensitiveLogText(value) {
-  return String(value)
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
-    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
-    .replace(/https?:\/\/\S+/gi, '[url]')
-    .replace(/\b\d{7,}\b/g, '[number]')
-    .slice(0, 240)
-}
-
-function applySecurityHeaders(req, res, next) {
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('X-Frame-Options', 'DENY')
-  res.setHeader('Referrer-Policy', 'no-referrer')
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-  res.setHeader('X-DNS-Prefetch-Control', 'off')
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-  res.setHeader(
-    'Content-Security-Policy',
-    [
-      "default-src 'self'",
-      "script-src 'self'",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://*.supabase.co https://*.tile.openstreetmap.org",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "frame-ancestors 'none'",
-    ].join('; ')
-  )
-
-  const forwardedProto = typeof req.headers['x-forwarded-proto'] === 'string'
-    ? req.headers['x-forwarded-proto'].split(',')[0].trim()
-    : ''
-  if (req.secure || forwardedProto === 'https') {
-    res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains')
-  }
-
-  next()
-}
-
-function handleBodyParseError(error, _req, res, next) {
-  if (!error) {
-    next()
-    return
-  }
-
-  const statusCode = error.type === 'entity.too.large' ? 413 : 400
-  jsonError(
-    res,
-    statusCode,
-    statusCode === 413 ? 'El cuerpo de la solicitud excede el limite permitido.' : 'Solicitud invalida.',
-    error.message
-  )
 }
 
 function parseActivationPhotoBody(req, res, next) {
@@ -388,17 +222,6 @@ function isValidActivationPhotoBuffer(buffer, mimeType) {
   return false
 }
 
-function timingSafeEqualText(left, right) {
-  const leftBuffer = Buffer.from(String(left))
-  const rightBuffer = Buffer.from(String(right))
-
-  if (leftBuffer.length !== rightBuffer.length) {
-    return false
-  }
-
-  return crypto.timingSafeEqual(leftBuffer, rightBuffer)
-}
-
 function asyncRoute(handler) {
   return async (req, res, next) => {
     try {
@@ -407,42 +230,6 @@ function asyncRoute(handler) {
       next(error)
     }
   }
-}
-
-function createRateLimiter({ windowMs, maxRequests }, keyOf = (req) => req.ip ?? 'unknown') {
-  const attempts = new Map()
-
-  return (req, res, next) => {
-    const now = Date.now()
-    const key = keyOf(req)
-    const current = attempts.get(key)
-
-    if (!current || current.resetAt <= now) {
-      attempts.set(key, { count: 1, resetAt: now + windowMs })
-      next()
-      return
-    }
-
-    current.count += 1
-    if (current.count > maxRequests) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((current.resetAt - now) / 1000))
-      res.setHeader('Retry-After', String(retryAfterSeconds))
-      jsonError(res, 429, 'Demasiados intentos. Intenta nuevamente mas tarde.')
-      return
-    }
-
-    next()
-  }
-}
-
-function parseLimit(value, { fallback = 50, min = 1, max = 200 } = {}) {
-  const parsed = Number.parseInt(String(value ?? ''), 10)
-
-  if (!Number.isInteger(parsed)) {
-    return fallback
-  }
-
-  return Math.min(max, Math.max(min, parsed))
 }
 
 function parseOptionalMegabytes(rawValue) {
@@ -730,8 +517,6 @@ export function createAdminApiApp({
 } = {}) {
   assertRequiredEnv(env)
 
-  const allowedOrigins = buildAllowedOrigins(env.ADMIN_API_CORS_ORIGIN)
-  const allowedOriginMatchers = allowedOrigins.map(buildOriginMatcher)
   const activacionesBucket = resolveActivacionesBucket(env)
   const configuredStorageLimitBytes = parseOptionalMegabytes(env.ADMIN_STORAGE_LIMIT_MB)
   const configuredDatabaseLimitBytes = parseOptionalMegabytes(env.ADMIN_DATABASE_LIMIT_MB)
@@ -743,7 +528,7 @@ export function createAdminApiApp({
     configuredStorageLimitBytes == null ? 'supabase_free_default' : 'env_admin_storage_limit_mb'
   const databaseLimitSource =
     configuredDatabaseLimitBytes == null ? 'supabase_free_default' : 'env_admin_database_limit_mb'
-  const adminSupabase = injectedSupabase ?? crearClienteAdmin(env)
+  const adminSupabase = injectedSupabase ?? createAdminClient(env)
   const r2 = injectedR2 === undefined ? createR2Storage(env) : injectedR2
   const r2Respaldos = injectedR2Respaldos === undefined ? createR2BackupStorage(env) : injectedR2Respaldos
   const fotoStorage = createFotoStorage({ adminSupabase, bucketName: activacionesBucket, r2 })
@@ -753,7 +538,7 @@ export function createAdminApiApp({
     ? configuredRetentionDays
     : ARCHIVE_DEFAULT_RETENTION_DAYS
   // auth.uid()-based SQL helpers (e.g. puede_leer_foto_activacion_equipo) must run with the caller's JWT, not the service role.
-  const createUserSupabase = injectedCreateUserSupabase ?? ((token) => crearClienteUsuario(env, token))
+  const createUserSupabase = injectedCreateUserSupabase ?? ((token) => createUserClient(env, token))
 
   async function attachUserRoles(users) {
     if (!users.length) return users
@@ -1071,43 +856,16 @@ export function createAdminApiApp({
 
   app.use(applySecurityHeaders)
 
-  app.use((req, res, next) => {
-    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : ''
-
-    if (origin && !isOriginAllowed(origin, req, allowedOriginMatchers)) {
-      jsonError(res, 403, `Origin no permitido: ${origin}`)
-      return
-    }
-
-    if (origin) {
-      res.setHeader('Access-Control-Allow-Origin', origin)
-      res.setHeader('Vary', 'Origin')
-      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization')
-    }
-
-    if (req.method === 'OPTIONS') {
-      res.status(204).end()
-      return
-    }
-
-    next()
-  })
+  app.use(createCors(buildAllowedOrigins(env.ADMIN_API_CORS_ORIGIN, DEFAULT_ALLOWED_ORIGINS)))
 
   app.use(express.json({ limit: REQUEST_BODY_LIMIT }))
   app.use(handleBodyParseError)
 
-  async function authenticate(req, res, next) {
-    const user = await resolvePortalUser(adminSupabase, req.headers.authorization)
-    if (!user) { jsonError(res, 401, 'Sesion invalida o usuario sin permisos.'); return }
-    req.user = user
-    next()
-  }
-
-  function requireAdmin(req, res, next) {
-    if (!req.user.isAdmin) { jsonError(res, 403, 'Se requiere un administrador activo.'); return }
-    next()
-  }
+  const { authenticate, requireAdmin, authenticateMobile } = createGuards({
+    resolveUser: (authorization) => resolvePortalUser(adminSupabase, authorization),
+    resolveMobileUser: (authorization) => resolveMovilUser(adminSupabase, authorization),
+    jsonError,
+  })
 
   async function requireAdminReauthentication(req, res, next) {
     const password = typeof req.body?.password === 'string' ? req.body.password : ''
@@ -1123,7 +881,7 @@ export function createAdminApiApp({
       return
     }
 
-    const verificationClient = crearClienteAdmin(env)
+    const verificationClient = createAdminClient(env)
     const { data, error } = await verificationClient.auth.signInWithPassword({
       email: authEmail,
       password,
@@ -1146,7 +904,7 @@ export function createAdminApiApp({
     const token = normalizeText(req.params.token)
     const column = EVIDENCE_LINK_TYPES[tipo]
 
-    if (!activacionId || !column || !EVIDENCE_LINK_TOKEN_PATTERN.test(token)) {
+    if (!activacionId || !column || !hasTokenFormat(token)) {
       jsonError(res, 404, 'No encontrado.')
       return
     }
@@ -1183,16 +941,9 @@ export function createAdminApiApp({
       return
     }
 
-    sinCache(res)
+    noCache(res)
     res.redirect(302, signedUrl)
   }))
-
-  async function authenticateMovil(req, res, next) {
-    const user = await resolveMovilUser(adminSupabase, req.headers.authorization)
-    if (!user) { jsonError(res, 401, 'Sesion invalida o usuario inactivo.'); return }
-    req.movilUser = user
-    next()
-  }
 
   // Public: the app checks it before login.
   app.get('/movil/version', (_req, res) => {
@@ -1200,7 +951,7 @@ export function createAdminApiApp({
     res.json({ build_minimo: APP_BUILD_MINIMO, url_tienda: URL_TIENDA_APP })
   })
 
-  app.use('/movil', authenticateMovil, createRateLimiter(MOVIL_RATE_LIMIT, (req) => req.movilUser.authUserId))
+  app.use('/movil', authenticateMobile, createRateLimiter(MOVIL_RATE_LIMIT, (req) => req.movilUser.authUserId))
 
   app.post('/movil/fotos/subida', asyncRoute(async (req, res) => {
     const objectPath = normalizeText(req.body?.path)
@@ -1221,7 +972,7 @@ export function createAdminApiApp({
     }
 
     const url = await r2.signPut(objectPath, { contentType: 'image/jpeg', contentLength: size }, MOVIL_UPLOAD_URL_TTL_SECONDS)
-    sinCache(res)
+    noCache(res)
     res.json({
       url,
       method: 'PUT',
@@ -1255,7 +1006,7 @@ export function createAdminApiApp({
     }
 
     const signed = allowed.length ? await fotoStorage.signMany(allowed, MOVIL_READ_URL_TTL_SECONDS) : new Map()
-    sinCache(res)
+    noCache(res)
     res.json({ urls: Object.fromEntries(values.map((value) => [value, signed.get(value) ?? null])) })
   }))
 
@@ -1399,7 +1150,7 @@ export function createAdminApiApp({
       jsonError(res, 500, 'No se pudo obtener activaciones.', error?.message)
       return
     }
-    sinCache(res)
+    noCache(res)
     res.json({ activations, generatedAt: new Date().toISOString() })
   }))
 
@@ -1413,7 +1164,7 @@ export function createAdminApiApp({
       jsonError(res, 500, 'No se pudo obtener los eventos.', error?.message)
       return
     }
-    sinCache(res)
+    noCache(res)
     res.json({ eventos })
   }))
 
@@ -1422,7 +1173,7 @@ export function createAdminApiApp({
     if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
     const rows = await fetchActivaciones(adminSupabase, await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query)), alcance)
     const conCorreo = await attachActivationCreatorEmail(adminSupabase, rows)
-    sinCache(res)
+    noCache(res)
     res.json({
       activations: conCorreo.map((row) => ({
         ...row,
@@ -3070,15 +2821,7 @@ export function createAdminApiApp({
     })
   )
 
-  app.use((error, _req, res, _next) => {
-    console.error('[admin-api] Error no controlado:', sanitizeLogDetails(error))
-
-    if (res.headersSent) {
-      return
-    }
-
-    jsonError(res, 500, 'Error interno del servidor.')
-  })
+  app.use(handleUnexpectedError)
 
   return app
 }

@@ -1,6 +1,6 @@
 // @ts-check
 // Event rules shared by the portal and the admin API: state, allowed actions, date range and display.
-import { containsNormalized } from './texto.js'
+import { containsNormalized } from './text.js'
 
 export const ESTADOS_EVENTO = [
   { value: 'en_curso', label: 'En curso' },

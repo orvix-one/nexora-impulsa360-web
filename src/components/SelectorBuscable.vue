@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { containsNormalized } from '../../shared/texto.js'
+import { containsNormalized } from '../../shared/text.js'
 
 const props = defineProps({
   opciones: { type: Array, required: true },

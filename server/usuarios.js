@@ -23,7 +23,7 @@ export const REFERENCIAS_HISTORIAL = Object.freeze([
 const BAN_INDEFINIDO = '876000h'
 
 /**
- * @param {import('./plataforma/supabase.js').Db} db Service-role client.
+ * @param {import('./platform/supabase.js').Db} db Service-role client.
  * @param {string} usuarioId
  * @returns {Promise<boolean>}
  */
@@ -39,7 +39,7 @@ export async function tieneHistorial(db, usuarioId) {
 
 /**
  * Banning revokes refresh tokens, so a disabled user is signed out within one access-token lifetime.
- * @param {import('./plataforma/supabase.js').Db} db Service-role client.
+ * @param {import('./platform/supabase.js').Db} db Service-role client.
  * @param {string} authUserId
  * @param {boolean} habilitado
  */

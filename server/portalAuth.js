@@ -34,7 +34,7 @@ export function buildPortalUser(profile) {
 }
 
 /**
- * @param {import('./plataforma/supabase.js').Db} adminSupabase Service-role client.
+ * @param {import('./platform/supabase.js').Db} adminSupabase Service-role client.
  * @param {string | undefined} authorization Raw `Authorization` header.
  * @returns {Promise<PortalUser | null>}
  */
@@ -55,7 +55,7 @@ export async function resolvePortalUser(adminSupabase, authorization) {
 
 /**
  * Mobile app callers: any active activadores profile, regardless of role.
- * @param {import('./plataforma/supabase.js').Db} adminSupabase Service-role client.
+ * @param {import('./platform/supabase.js').Db} adminSupabase Service-role client.
  * @param {string | undefined} authorization Raw `Authorization` header.
  * @returns {Promise<{ authUserId: string, token: string, usuario_id: string } | null>}
  */

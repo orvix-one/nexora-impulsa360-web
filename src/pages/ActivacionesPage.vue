@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import ActivacionesTable from '../components/ActivacionesTable.vue'
 import { fetchActivacionesPagina } from '../lib/activacionesService'
 import { logClientError } from '../lib/logging'
-import { contarRegistros } from '../../shared/texto.js'
+import { contarRegistros } from '../../shared/text.js'
 
 const PAGE_SIZE = 50
 

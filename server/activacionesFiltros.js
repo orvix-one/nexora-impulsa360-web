@@ -45,7 +45,7 @@ export function escaparLike(value) {
   return String(value).replace(/[\\%_]/g, (char) => `\\${char}`)
 }
 
-/** @param {import('./plataforma/supabase.js').Db} adminSupabase @param {FiltrosActivaciones} filtros @returns {Promise<FiltrosActivaciones>} */
+/** @param {import('./platform/supabase.js').Db} adminSupabase @param {FiltrosActivaciones} filtros @returns {Promise<FiltrosActivaciones>} */
 export async function resolverMunicipiosDePlaza(adminSupabase, filtros) {
   if (!filtros.plaza) return filtros
   const { data, error } = await adminSupabase.from('plaza_municipios').select('municipio_id').eq('plaza_id', filtros.plaza)

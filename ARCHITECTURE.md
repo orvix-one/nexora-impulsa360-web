@@ -10,6 +10,8 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - `src/pages/MetricasPage.vue` + `src/pages/metricas/*Tab.vue` (Resumen, Equipos, Campo as child routes of `/metricas`); widgets in `src/components/metrics/`; all metrics logic in `src/lib/metrics/` (pure, tested); shared state and URL-synced filters in `useMetricas.js`.
 - `src/lib/api.js`: the only HTTP client (`apiRequest`); `src/lib/authStore.js`: session + profile.
 - `server/app.js`: the API (`/portal/*` scoped reads, `/admin/*` writes, `/evidencia/*` photo links). Helpers in `server/*.js`; `server/portalAuth.js` resolves the user.
+- `server/platform/`: domain-agnostic infrastructure (HTTP, auth guards, signed links, Supabase clients). It knows no tables and imports nothing from the domain modules.
+- `shared/`: pure rules used by both the SPA and the API. It imports nothing from `src/` or `server/`.
 - `api/index.js`: Vercel entry. `tests/`: `node:test`. `supabase/`: schema and migrations (with README).
 
 ## Practices
@@ -24,6 +26,13 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - Pure logic lives in `src/lib` and `server/*.js`; HTTP tests run the real app against `tests/helpers/fakeSupabase.mjs`.
 - Database changes need approval and go through `supabase/migrations/` (workflow in `supabase/README.md`). Never edit the schema in the SQL Editor.
 - Deploy is a push to `main` (Vercel): run test, lint, typecheck and build first. `vercel.json` sets the security headers (CSP, frame, HSTS) for the SPA; the API sets its own.
+
+## Naming
+
+- Domain in Spanish: the terms of `supabase/MODELO.md` and the DB (`activacion`, `plaza`, `alcanceLider`, `registrarRutasEventos`), so code, schema and business use the same words.
+- Infrastructure in English: `server/platform/` and generic helpers (`createGuards`, `sign`, `noCache`), which sit next to English APIs (Express, Supabase) and know no domain.
+- UI copy in Spanish; code comments, commits and technical docs in English.
+- Rename only when creating a module or rewriting most of one, never for language alone.
 
 ## Progressive cleanup
 
