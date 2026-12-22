@@ -222,16 +222,6 @@ function isValidActivationPhotoBuffer(buffer, mimeType) {
   return false
 }
 
-function asyncRoute(handler) {
-  return async (req, res, next) => {
-    try {
-      await handler(req, res, next)
-    } catch (error) {
-      next(error)
-    }
-  }
-}
-
 function parseOptionalMegabytes(rawValue) {
   const parsed = Number.parseFloat(String(rawValue ?? ''))
 
@@ -898,7 +888,7 @@ export function createAdminApiApp({
     res.json({ ok: true })
   })
 
-  app.get('/evidencia/:activacionId/:tipo/:token', createRateLimiter(EVIDENCE_LINK_RATE_LIMIT), asyncRoute(async (req, res) => {
+  app.get('/evidencia/:activacionId/:tipo/:token', createRateLimiter(EVIDENCE_LINK_RATE_LIMIT), async (req, res) => {
     const activacionId = normalizeText(req.params.activacionId)
     const tipo = normalizeText(req.params.tipo)
     const token = normalizeText(req.params.token)
@@ -943,7 +933,7 @@ export function createAdminApiApp({
 
     noCache(res)
     res.redirect(302, signedUrl)
-  }))
+  })
 
   // Public: the app checks it before login.
   app.get('/movil/version', (_req, res) => {
@@ -953,7 +943,7 @@ export function createAdminApiApp({
 
   app.use('/movil', authenticateMobile, createRateLimiter(MOVIL_RATE_LIMIT, (req) => req.movilUser.authUserId))
 
-  app.post('/movil/fotos/subida', asyncRoute(async (req, res) => {
+  app.post('/movil/fotos/subida', async (req, res) => {
     const objectPath = normalizeText(req.body?.path)
     const size = Number(req.body?.size)
     const match = objectPath.match(MOVIL_PHOTO_PATH_PATTERN)
@@ -980,9 +970,9 @@ export function createAdminApiApp({
       storedValue: toR2StoredValue(objectPath),
       expiresIn: MOVIL_UPLOAD_URL_TTL_SECONDS,
     })
-  }))
+  })
 
-  app.post('/movil/fotos/lectura', asyncRoute(async (req, res) => {
+  app.post('/movil/fotos/lectura', async (req, res) => {
     const values = req.body?.values
     if (!Array.isArray(values) || !values.length || values.length > MOVIL_READ_MAX_VALUES ||
       values.some((value) => typeof value !== 'string')) {
@@ -1008,7 +998,7 @@ export function createAdminApiApp({
     const signed = allowed.length ? await fotoStorage.signMany(allowed, MOVIL_READ_URL_TTL_SECONDS) : new Map()
     noCache(res)
     res.json({ urls: Object.fromEntries(values.map((value) => [value, signed.get(value) ?? null])) })
-  }))
+  })
 
   function requireCronSecret(req, res, next) {
     const expected = normalizeText(env.CRON_SECRET)
@@ -1020,7 +1010,7 @@ export function createAdminApiApp({
     next()
   }
 
-  app.get('/cron/respaldo-db', requireCronSecret, asyncRoute(async (_req, res) => {
+  app.get('/cron/respaldo-db', requireCronSecret, async (_req, res) => {
     if (!r2Respaldos) {
       jsonError(res, 503, 'R2 no esta configurado.')
       return
@@ -1037,9 +1027,9 @@ export function createAdminApiApp({
       }
     }
     res.status(estado.ok ? 200 : 500).json({ ...estado, uso })
-  }))
+  })
 
-  app.get('/cron/archivar-fotos', requireCronSecret, asyncRoute(async (req, res) => {
+  app.get('/cron/archivar-fotos', requireCronSecret, async (req, res) => {
     if (!r2) {
       jsonError(res, 503, 'R2 no esta configurado.')
       return
@@ -1066,29 +1056,29 @@ export function createAdminApiApp({
     }
     console.log('[archivar-fotos]', JSON.stringify(total))
     res.json({ ok: total.fallidas === 0, ...total })
-  }))
+  })
 
   function withAccessFlag(users) {
     return (users ?? []).map(({ auth_user_id, ...rest }) => ({ ...rest, tiene_acceso: auth_user_id != null }))
   }
 
   app.use('/portal', authenticate)
-  app.get('/portal/me', asyncRoute(async (req, res) => {
+  app.get('/portal/me', async (req, res) => {
     const profile = { ...req.user }
     delete profile.auth_user_id
     res.json({ profile })
-  }))
-  app.get('/portal/plazas', asyncRoute(async (_req, res) => {
+  })
+  app.get('/portal/plazas', async (_req, res) => {
     const { data, error } = await adminSupabase.from('plazas').select('id,nombre').eq('activa', true).order('nombre')
     if (error) { jsonError(res, 500, 'No se pudo obtener las plazas.', error.message); return }
     res.json({ plazas: data ?? [] })
-  }))
-  app.get('/portal/municipios', asyncRoute(async (_req, res) => {
+  })
+  app.get('/portal/municipios', async (_req, res) => {
     const municipios = await cargarMunicipios(adminSupabase)
     res.setHeader('Cache-Control', 'private, max-age=3600')
     res.json({ municipios })
-  }))
-  app.get('/portal/users', asyncRoute(async (req, res) => {
+  })
+  app.get('/portal/users', async (req, res) => {
     let query = adminSupabase.from('activadores').select(PORTAL_USER_COLUMNS).order('nombre')
     const { alcance, error: alcanceError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (alcanceError) { jsonError(res, 500, 'No se pudo resolver el alcance del lider.', alcanceError.message); return }
@@ -1109,8 +1099,8 @@ export function createAdminApiApp({
     }
     const resolvedUsers = users.map((item) => ({ ...item, lider_nombre: leaderNames.get(item.lider_id) ?? null }))
     res.json({ users: withAccessFlag(await attachUserRoles(await enrichUsersWithOrganization(resolvedUsers))) })
-  }))
-  app.get('/portal/activations/page', asyncRoute(async (req, res) => {
+  })
+  app.get('/portal/activations/page', async (req, res) => {
     const filtros = await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query))
     const { page, pageSize } = parsearPagina(req.query)
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
@@ -1134,9 +1124,9 @@ export function createAdminApiApp({
     }
     if (error) { jsonError(res, 500, 'No se pudo obtener activaciones.', error.message); return }
     res.json({ activations: (data ?? []).map(conPlazaSinMunicipio), total: count ?? 0, page, pageSize })
-  }))
+  })
 
-  app.get('/portal/metrics/activations', asyncRoute(async (req, res) => {
+  app.get('/portal/metrics/activations', async (req, res) => {
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
     const construirConsulta = (select, options) => {
@@ -1152,9 +1142,9 @@ export function createAdminApiApp({
     }
     noCache(res)
     res.json({ activations, generatedAt: new Date().toISOString() })
-  }))
+  })
 
-  app.get('/portal/metrics/eventos', asyncRoute(async (req, res) => {
+  app.get('/portal/metrics/eventos', async (req, res) => {
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
     let eventos
@@ -1166,9 +1156,9 @@ export function createAdminApiApp({
     }
     noCache(res)
     res.json({ eventos })
-  }))
+  })
 
-  app.get('/portal/activations/export-rows', asyncRoute(async (req, res) => {
+  app.get('/portal/activations/export-rows', async (req, res) => {
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
     if (teamError) { jsonError(res, 500, 'No se pudo resolver el equipo.', teamError.message); return }
     const rows = await fetchActivaciones(adminSupabase, await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query)), alcance)
@@ -1181,9 +1171,9 @@ export function createAdminApiApp({
         foto_cash_in_evidencia: buildEvidenceLinkPath(env.EVIDENCE_LINK_SECRET, row, 'cash-in', activacionesBucket),
       })),
     })
-  }))
+  })
 
-  app.get('/portal/activations/:id', asyncRoute(async (req, res) => {
+  app.get('/portal/activations/:id', async (req, res) => {
     const id = String(req.params.id ?? '')
     if (!esUuid(id)) { jsonError(res, 400, 'Identificador de activacion invalido.'); return }
     const { alcance, error: teamError } = await resolverAlcanceLider(adminSupabase, req.user)
@@ -1201,7 +1191,7 @@ export function createAdminApiApp({
     } catch (photoError) {
       jsonError(res, 500, 'No se pudo preparar enlaces seguros de evidencias.', photoError?.message)
     }
-  }))
+  })
 
   app.use('/admin', authenticate, requireAdmin, createRateLimiter(ADMIN_RATE_LIMIT, (req) => req.user.usuario_id))
 
@@ -1209,14 +1199,14 @@ export function createAdminApiApp({
     res.json({ ok: true })
   })
 
-  registrarRutasViajes(app, { adminSupabase, asyncRoute, jsonError })
-  registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonError })
-  registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonError })
-  registrarRutasPlazaMunicipios(app, { adminSupabase, asyncRoute, jsonError, requireAdminReauthentication })
+  registrarRutasViajes(app, { adminSupabase, jsonError })
+  registrarRutasLugares(app, { adminSupabase, jsonError })
+  registrarRutasEventos(app, { adminSupabase, jsonError })
+  registrarRutasPlazaMunicipios(app, { adminSupabase, jsonError, requireAdminReauthentication })
 
   app.get(
     '/admin/users',
-    asyncRoute(async (_req, res) => {
+    async (_req, res) => {
       const { data, error } = await adminSupabase
         .from('activadores')
         .select(ADMIN_USER_COLUMNS)
@@ -1228,12 +1218,12 @@ export function createAdminApiApp({
       }
 
       res.json({ users: withAccessFlag(await attachUserRoles(await enrichUsersWithOrganization(data ?? []))) })
-    })
+    }
   )
 
   app.post(
     '/admin/users',
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const rawEmail = req.body?.email
       const rawPassword = req.body?.password
       const requestedTeamId = normalizeNullableText(req.body?.equipo_id)
@@ -1422,12 +1412,12 @@ export function createAdminApiApp({
       }
 
       res.status(201).json({ user: { ...insertedUser, roles } })
-    })
+    }
   )
 
   app.post(
     '/admin/users/:userId/reset-password',
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const userId = normalizeText(req.params?.userId)
       const password = typeof req.body?.password === 'string' ? req.body.password : ''
 
@@ -1464,21 +1454,21 @@ export function createAdminApiApp({
       }
 
       res.json({ ok: true })
-    })
+    }
   )
 
   app.get(
     '/admin/organization-options',
-    asyncRoute(async (_req, res) => {
+    async (_req, res) => {
       try {
         res.json(await loadOrganizationOptions())
       } catch (error) {
         jsonError(res, 500, 'No se pudo cargar la estructura organizacional.', error?.message)
       }
-    })
+    }
   )
 
-  app.get('/admin/teams', asyncRoute(async (_req, res) => {
+  app.get('/admin/teams', async (_req, res) => {
     const options = await loadOrganizationOptions()
     const { data: members, error } = await adminSupabase.from('activador_equipo_historial')
       .select('activador_id,equipo_id').is('fin', null)
@@ -1489,9 +1479,9 @@ export function createAdminApiApp({
     const memberCount = new Map()
     for (const member of members ?? []) memberCount.set(member.equipo_id, (memberCount.get(member.equipo_id) ?? 0) + 1)
     res.json({ ...options, equipos: options.equipos.map((team) => ({ ...team, integrantes: memberCount.get(team.id) ?? 0 })) })
-  }))
+  })
 
-  app.get('/admin/teams/:teamId', asyncRoute(async (req, res) => {
+  app.get('/admin/teams/:teamId', async (req, res) => {
     const teamId = normalizeText(req.params.teamId)
     const [{ data: memberships, error: membershipsError }, { data: history, error: historyError }] = await Promise.all([
       adminSupabase.from('activador_equipo_historial').select('activador_id').eq('equipo_id', teamId).is('fin', null),
@@ -1507,9 +1497,9 @@ export function createAdminApiApp({
       return
     }
     res.json({ integrantes: members ?? [], historial: history ?? [] })
-  }))
+  })
 
-  app.post('/admin/teams', asyncRoute(async (req, res) => {
+  app.post('/admin/teams', async (req, res) => {
     const numero = Number(req.body?.numero)
     const nombre = normalizeText(req.body?.nombre) || INTERNAL_TEAM_NAME
     const plazaId = normalizeNullableText(req.body?.plaza_id)
@@ -1539,9 +1529,9 @@ export function createAdminApiApp({
       }
     }
     res.status(201).json({ team: { ...team, lider_actual_id: liderId } })
-  }))
+  })
 
-  app.patch('/admin/teams/:teamId', asyncRoute(async (req, res) => {
+  app.patch('/admin/teams/:teamId', async (req, res) => {
     const teamId = normalizeText(req.params.teamId)
     const numero = Number(req.body?.numero)
     const nombre = normalizeText(req.body?.nombre)
@@ -1567,9 +1557,9 @@ export function createAdminApiApp({
       return
     }
     res.json({ ok: true })
-  }))
+  })
 
-  app.delete('/admin/teams/:teamId', requireAdminReauthentication, asyncRoute(async (req, res) => {
+  app.delete('/admin/teams/:teamId', requireAdminReauthentication, async (req, res) => {
     const teamId = normalizeText(req.params.teamId)
     if (!teamId) { jsonError(res, 400, 'Parametro teamId requerido.'); return }
 
@@ -1588,15 +1578,15 @@ export function createAdminApiApp({
     const { error: deleteErr } = await adminSupabase.from('equipos').delete().eq('id', teamId)
     if (deleteErr) { jsonError(res, deleteErr.code === '23503' ? 409 : 500, deleteErr.code === '23503' ? 'No se puede eliminar el equipo porque tiene información relacionada. Debe deshabilitarse.' : 'No se pudo eliminar el equipo.', deleteErr.message); return }
     res.json({ ok: true, deleted: true, message: 'Equipo eliminado correctamente.' })
-  }))
+  })
 
-  app.get('/admin/plazas', asyncRoute(async (_req, res) => {
+  app.get('/admin/plazas', async (_req, res) => {
     const { data, error } = await adminSupabase.from('plazas').select('id,nombre,nombre_normalizado,activa').order('nombre')
     if (error) { jsonError(res, 500, 'No se pudo obtener las plazas.', error.message); return }
     res.json({ plazas: data ?? [] })
-  }))
+  })
 
-  app.patch('/admin/plazas/:plazaId', asyncRoute(async (req, res) => {
+  app.patch('/admin/plazas/:plazaId', async (req, res) => {
     const plazaId = normalizeText(req.params.plazaId)
     if (!plazaId) { jsonError(res, 400, 'Parametro plazaId requerido.'); return }
     const nombre = normalizeNullableText(req.body?.nombre)
@@ -1609,11 +1599,11 @@ export function createAdminApiApp({
     const { error } = await adminSupabase.from('plazas').update(updates).eq('id', plazaId)
     if (error) { jsonError(res, 500, 'No se pudo actualizar la plaza.', error.message); return }
     res.json({ ok: true })
-  }))
+  })
 
   app.patch(
     '/admin/users/:userId',
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const { userId } = req.params
 
       const rawNombre = req.body?.nombre
@@ -1903,12 +1893,12 @@ export function createAdminApiApp({
         roles,
         emailUpdated: emailChanged,
       })
-    })
+    }
   )
 
   app.patch(
     '/admin/users/:userId/status',
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const { userId } = req.params
       const estado = normalizeText(req.body?.estado)
       const motivo = normalizeNullableText(req.body?.motivo_inhabilitacion)
@@ -1964,13 +1954,13 @@ export function createAdminApiApp({
         return
       }
       res.json({ ok: true, ...payload })
-    })
+    }
   )
 
   app.put(
     '/admin/activaciones/:activacionId/fotos/:tipo',
     parseActivationPhotoBody,
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const activacionId = normalizeText(req.params?.activacionId)
       const tipo = normalizeText(req.params?.tipo).toLowerCase()
       const fieldByType = { principal: 'foto_url', 'cash-in': 'foto_cash_in' }
@@ -2066,12 +2056,12 @@ export function createAdminApiApp({
       }
 
       res.json({ ok: true, activation, warning })
-    })
+    }
   )
 
   app.patch(
     '/admin/activaciones/:activacionId',
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const activacionId = normalizeText(req.params?.activacionId)
       const editReason = normalizeText(req.body?.motivoEdicion)
       const activationCategory = normalizeText(req.body?.categoriaActivacion)
@@ -2238,18 +2228,18 @@ export function createAdminApiApp({
         fecha: new Date().toISOString(),
       })
       res.json({ activation: updatedRow })
-    })
+    }
   )
 
-  app.get('/admin/users/:userId/eliminable', asyncRoute(async (req, res) => {
+  app.get('/admin/users/:userId/eliminable', async (req, res) => {
     try { res.json({ eliminable: !(await tieneHistorial(adminSupabase, req.params.userId)) }) }
     catch (error) { jsonError(res, 500, error.message) }
-  }))
+  })
 
   app.delete(
     '/admin/users/:userId',
     requireAdminReauthentication,
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const { userId } = req.params
 
       const { data: perfil, error: perfilError } = await adminSupabase
@@ -2283,12 +2273,12 @@ export function createAdminApiApp({
       }
 
       res.json({ ok: true, message: 'Usuario eliminado.' })
-    })
+    }
   )
 
   app.get(
     '/admin/storage/summary',
-    asyncRoute(async (_req, res) => {
+    async (_req, res) => {
       const leerJsonRespaldos = (key) => (r2Respaldos
         ? r2Respaldos.getJson(key).then((data) => ({ data }), (error) => ({ error }))
         : Promise.resolve({ data: null }))
@@ -2452,13 +2442,13 @@ export function createAdminApiApp({
           archive_retention_days: archiveRetentionDays,
         },
       })
-    })
+    }
   )
 
   app.delete(
     '/admin/activaciones/:activacionId',
     requireAdminReauthentication,
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const activacionId = normalizeText(req.params?.activacionId)
       if (!activacionId) {
         jsonError(res, 400, 'Parametro activacionId requerido.')
@@ -2539,12 +2529,12 @@ export function createAdminApiApp({
         deleted_activation: true,
         photoDelete,
       })
-    })
+    }
   )
 
   app.get(
     '/admin/notifications',
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const limit = parseLimit(req.query?.limit, { fallback: 60, min: 1, max: 300 })
 
       const { data: notifications, error: notificationsErr } = await adminSupabase
@@ -2654,12 +2644,12 @@ export function createAdminApiApp({
       })
 
       res.json({ notifications: payload })
-    })
+    }
   )
 
   app.post(
     '/admin/notifications',
-    asyncRoute(async (req, res) => {
+    async (req, res) => {
       const rawTitle = req.body?.titulo
       const rawMessage = req.body?.mensaje
       const rawScope = req.body?.alcance
@@ -2818,7 +2808,7 @@ export function createAdminApiApp({
           destinatarios_pendientes: recipientsPayload.length,
         },
       })
-    })
+    }
   )
 
   app.use(handleUnexpectedError)

@@ -23,23 +23,23 @@ export function resumirPlazas(vinculos, departamentoPorMunicipio) {
   return porPlaza
 }
 
-export function registrarRutasPlazaMunicipios(app, { adminSupabase, asyncRoute, jsonError, requireAdminReauthentication }) {
-  app.get('/admin/plaza-municipios', asyncRoute(async (_req, res) => {
+export function registrarRutasPlazaMunicipios(app, { adminSupabase, jsonError, requireAdminReauthentication }) {
+  app.get('/admin/plaza-municipios', async (_req, res) => {
     const { data, error } = await adminSupabase.from('plaza_municipios').select('plaza_id,municipio_id')
     if (error) { jsonError(res, 500, 'No se pudo obtener los municipios de cada plaza.', error.message); return }
     res.json({ vinculos: data ?? [] })
-  }))
+  })
 
-  app.get('/admin/municipios/:municipioId/conversion', asyncRoute(async (req, res) => {
+  app.get('/admin/municipios/:municipioId/conversion', async (req, res) => {
     const municipioId = municipioIdValido(req.params.municipioId)
     if (!municipioId) { jsonError(res, 400, 'Municipio invalido.'); return }
     const { count, error } = await adminSupabase.from('activaciones')
       .select('id', { count: 'exact', head: true }).eq('municipio_id', municipioId)
     if (error) { jsonError(res, 500, 'No se pudo contar las activaciones del municipio.', error.message); return }
     res.json({ activaciones: count ?? 0 })
-  }))
+  })
 
-  app.post('/admin/municipios/:municipioId/convertir-en-plaza', requireAdminReauthentication, asyncRoute(async (req, res) => {
+  app.post('/admin/municipios/:municipioId/convertir-en-plaza', requireAdminReauthentication, async (req, res) => {
     const municipioId = municipioIdValido(req.params.municipioId)
     if (!municipioId) { jsonError(res, 400, 'Municipio invalido.'); return }
     const { data, error } = await adminSupabase.rpc('convertir_municipio_en_plaza', { p_municipio_id: municipioId })
@@ -49,5 +49,5 @@ export function registrarRutasPlazaMunicipios(app, { adminSupabase, asyncRoute, 
       return
     }
     res.json({ ok: true, ...data })
-  }))
+  })
 }

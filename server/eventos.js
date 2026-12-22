@@ -64,7 +64,7 @@ async function cargarEvento(supabase, eventoId) {
   return { ...evento.data, estado, acciones: accionesEvento(estado, activaciones.count ?? 0) }
 }
 
-export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonError }) {
+export function registrarRutasEventos(app, { adminSupabase, jsonError }) {
   async function decorarEventos(lista) {
     const ids = lista.map((e) => e.id)
     const lugarIds = [...new Set(lista.map((e) => e.lugar_id).filter(Boolean))]
@@ -122,14 +122,14 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
 
   const CAMPOS_EVENTO = 'id,nombre,lugar_id,radio_m,inicio,fin,cancelado_at,created_at'
 
-  app.get('/admin/eventos', asyncRoute(async (_req, res) => {
+  app.get('/admin/eventos', async (_req, res) => {
     const { data, error } = await adminSupabase.from('eventos').select(CAMPOS_EVENTO).order('inicio', { ascending: false })
     if (error) { jsonError(res, 500, 'No se pudo obtener los eventos.', error.message); return }
     try { res.json({ eventos: await decorarEventos(data ?? []) }) }
     catch (fallo) { jsonError(res, 500, 'No se pudo obtener los eventos.', fallo?.message) }
-  }))
+  })
 
-  app.get('/admin/eventos/:eventoId', asyncRoute(async (req, res) => {
+  app.get('/admin/eventos/:eventoId', async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
     if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const { data, error } = await adminSupabase.from('eventos').select(CAMPOS_EVENTO).eq('id', eventoId).maybeSingle()
@@ -139,9 +139,9 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
       const [evento] = await decorarEventos([data])
       res.json({ evento, resumen: await resumenDeEvento(evento) })
     } catch (fallo) { jsonError(res, 500, 'No se pudo obtener el evento.', fallo?.message) }
-  }))
+  })
 
-  app.post('/admin/eventos', asyncRoute(async (req, res) => {
+  app.post('/admin/eventos', async (req, res) => {
     const validacion = validarEvento(req.body)
     if ('error' in validacion) { jsonError(res, 400, validacion.error); return }
     if (!(await soloActivos(adminSupabase, validacion.activadorIds))) { jsonError(res, 400, 'Solo se puede asignar a usuarios activos.'); return }
@@ -156,9 +156,9 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
       return
     }
     res.status(201).json({ evento })
-  }))
+  })
 
-  app.post('/admin/eventos/:eventoId/activadores', asyncRoute(async (req, res) => {
+  app.post('/admin/eventos/:eventoId/activadores', async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
     if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const activadorIds = idsActivadores(req.body?.activador_ids)
@@ -172,9 +172,9 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
       .upsert(filas, { onConflict: 'evento_id,activador_id', ignoreDuplicates: true })
     if (error) { jsonError(res, 500, 'No se pudo añadir a los activadores.', error.message); return }
     res.json({ ok: true })
-  }))
+  })
 
-  app.post('/admin/eventos/:eventoId/finalizar', asyncRoute(async (req, res) => {
+  app.post('/admin/eventos/:eventoId/finalizar', async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
     if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const evento = await cargarEvento(adminSupabase, eventoId)
@@ -184,9 +184,9 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
     const { error } = await adminSupabase.from('eventos').update({ fin }).eq('id', eventoId).is('cancelado_at', null)
     if (error) { jsonError(res, 500, 'No se pudo finalizar el evento.', error.message); return }
     res.json({ fin })
-  }))
+  })
 
-  app.post('/admin/eventos/:eventoId/cancelar', asyncRoute(async (req, res) => {
+  app.post('/admin/eventos/:eventoId/cancelar', async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
     if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const evento = await cargarEvento(adminSupabase, eventoId)
@@ -198,5 +198,5 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
     const { error } = await adminSupabase.from('eventos').update({ cancelado_at: new Date().toISOString() }).eq('id', eventoId).is('cancelado_at', null)
     if (error) { jsonError(res, 500, 'No se pudo cancelar el evento.', error.message); return }
     res.json({ ok: true })
-  }))
+  })
 }

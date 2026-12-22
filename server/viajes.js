@@ -67,12 +67,12 @@ export async function cargarMunicipios(supabase) {
   }))
 }
 
-export function registrarRutasViajes(app, { adminSupabase, asyncRoute, jsonError }) {
-  app.get('/admin/municipios', asyncRoute(async (_req, res) => {
+export function registrarRutasViajes(app, { adminSupabase, jsonError }) {
+  app.get('/admin/municipios', async (_req, res) => {
     res.json({ municipios: await cargarMunicipios(adminSupabase) })
-  }))
+  })
 
-  app.get('/admin/viajes', asyncRoute(async (_req, res) => {
+  app.get('/admin/viajes', async (_req, res) => {
     const { data: viajes, error } = await adminSupabase.from('viajes')
       .select('id,activador_id,municipio_id,inicio,fin,nota,cancelado_at,created_at')
       .order('inicio', { ascending: false })
@@ -106,9 +106,9 @@ export function registrarRutasViajes(app, { adminSupabase, asyncRoute, jsonError
         activaciones: conteo.get(viaje.id) ?? 0,
       })),
     })
-  }))
+  })
 
-  app.post('/admin/viajes', asyncRoute(async (req, res) => {
+  app.post('/admin/viajes', async (req, res) => {
     const validacion = validarNuevoViaje(req.body)
     if ('error' in validacion) { jsonError(res, 400, validacion.error); return }
     const { activadorIds, municipioId, inicio, fin, nota } = validacion.viaje
@@ -129,9 +129,9 @@ export function registrarRutasViajes(app, { adminSupabase, asyncRoute, jsonError
       return
     }
     res.status(201).json({ viajes: data ?? [] })
-  }))
+  })
 
-  app.post('/admin/viajes/:viajeId/cancelar', asyncRoute(async (req, res) => {
+  app.post('/admin/viajes/:viajeId/cancelar', async (req, res) => {
     const viajeId = String(req.params.viajeId ?? '')
     if (!esUuid(viajeId)) { jsonError(res, 400, 'Viaje invalido.'); return }
     const { data, error } = await adminSupabase.from('viajes')
@@ -139,5 +139,5 @@ export function registrarRutasViajes(app, { adminSupabase, asyncRoute, jsonError
     if (error) { jsonError(res, 500, 'No se pudo cancelar el viaje.', error.message); return }
     if (!data?.length) { jsonError(res, 404, 'El viaje no existe o ya estaba cancelado.'); return }
     res.json({ ok: true })
-  }))
+  })
 }

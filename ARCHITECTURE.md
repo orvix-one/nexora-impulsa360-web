@@ -24,7 +24,7 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - Order is always `created_at desc, id asc`.
 - Select lists are static; no schema discovery at runtime. The schema is `supabase/migrations/20261029000000_baseline.sql` plus later migrations.
 - Photos are served through HMAC evidence links; the service-role key never reaches the client. New photos live in Cloudflare R2 (`r2:` prefix in `foto_url`/`foto_cash_in`); a nightly cron (`server/archivarFotos.js`) moves older ones out of the Supabase bucket.
-- Pure logic lives in `src/lib` and `server/*.js`; HTTP tests run the real app against `tests/helpers/fakeSupabase.mjs`.
+- Pure logic lives in `src/lib`, `shared/` and `server/*.js`; route handlers are plain async functions (Express 5 forwards rejections to the error handler); HTTP tests run the real app against `tests/helpers/fakeSupabase.mjs`.
 - Database changes need approval and go through `supabase/migrations/` (workflow in `supabase/README.md`). Never edit the schema in the SQL Editor.
 - Deploy is a push to `main` (Vercel): run test, lint, typecheck and build first. `vercel.json` sets the security headers (CSP, frame, HSTS) for the SPA; the API sets its own.
 

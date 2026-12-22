@@ -66,14 +66,14 @@ export function crearBuscadorLugares({ fetch: fetchImpl = fetch, ahora = Date.no
   }
 }
 
-export function registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonError, buscarLugares = crearBuscadorLugares() }) {
-  app.get('/admin/lugares/buscar', asyncRoute(async (req, res) => {
+export function registrarRutasLugares(app, { adminSupabase, jsonError, buscarLugares = crearBuscadorLugares() }) {
+  app.get('/admin/lugares/buscar', async (req, res) => {
     try {
       res.json({ resultados: await buscarLugares(req.query.q) })
     } catch (error) {
       jsonError(res, 502, 'El buscador de mapas no respondio. Marca el punto a mano.', error?.message)
     }
-  }))
+  })
 
   async function usosDeLugares(ids) {
     if (!ids.length) return { activaciones: new Map(), eventos: new Map() }
@@ -100,7 +100,7 @@ export function registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonErro
     return { ...data, ...conteo, acciones: accionesLugar(conteo) }
   }
 
-  app.get('/admin/lugares', asyncRoute(async (_req, res) => {
+  app.get('/admin/lugares', async (_req, res) => {
     const { data: lugares, error } = await adminSupabase.from('lugares')
       .select('id,nombre,latitud,longitud,radio_m,municipio_id,created_at').order('nombre')
     if (error) { jsonError(res, 500, 'No se pudo obtener los lugares.', error.message); return }
@@ -115,18 +115,18 @@ export function registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonErro
         return { ...l, municipio: municipios.get(l.municipio_id) ?? null, ...conteo, acciones: accionesLugar(conteo) }
       }),
     })
-  }))
+  })
 
-  app.post('/admin/lugares', asyncRoute(async (req, res) => {
+  app.post('/admin/lugares', async (req, res) => {
     const validacion = validarLugar(req.body)
     if ('error' in validacion) { jsonError(res, 400, validacion.error); return }
     const { data, error } = await adminSupabase.from('lugares')
       .insert({ ...validacion.lugar, creado_por: req.user.usuario_id }).select('id').single()
     if (error) { jsonError(res, 500, 'No se pudo crear el lugar.', error.message); return }
     res.status(201).json({ lugar: data })
-  }))
+  })
 
-  app.patch('/admin/lugares/:lugarId', asyncRoute(async (req, res) => {
+  app.patch('/admin/lugares/:lugarId', async (req, res) => {
     const lugarId = String(req.params.lugarId ?? '')
     if (!esUuid(lugarId)) { jsonError(res, 400, 'Lugar invalido.'); return }
     const validacion = validarLugar(req.body, { parcial: true })
@@ -139,9 +139,9 @@ export function registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonErro
     const { error } = await adminSupabase.from('lugares').update(validacion.lugar).eq('id', lugarId)
     if (error) { jsonError(res, 500, 'No se pudo actualizar el lugar.', error.message); return }
     res.json({ ok: true })
-  }))
+  })
 
-  app.delete('/admin/lugares/:lugarId', asyncRoute(async (req, res) => {
+  app.delete('/admin/lugares/:lugarId', async (req, res) => {
     const lugarId = String(req.params.lugarId ?? '')
     if (!esUuid(lugarId)) { jsonError(res, 400, 'Lugar invalido.'); return }
     const actual = await lugarConUsos(lugarId)
@@ -150,5 +150,5 @@ export function registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonErro
     const { error } = await adminSupabase.from('lugares').delete().eq('id', lugarId)
     if (error) { jsonError(res, 500, 'No se pudo eliminar el lugar.', error.message); return }
     res.json({ ok: true })
-  }))
+  })
 }

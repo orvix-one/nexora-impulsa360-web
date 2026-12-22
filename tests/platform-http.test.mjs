@@ -4,7 +4,7 @@ import test from 'node:test'
 import { sign, verify } from '../server/platform/signedLinks.js'
 import { jsonError } from '../server/platform/http/errors.js'
 import { createRateLimiter } from '../server/platform/http/rateLimit.js'
-import { startPortal } from './helpers/portalApp.mjs'
+import { startPortal, TOKENS } from './helpers/portalApp.mjs'
 
 function fakeRes() {
   return {
@@ -60,4 +60,25 @@ test('rate limit: al superar el máximo responde 429 con Retry-After', () => {
   assert.equal(pasaron, 2)
   assert.equal(res.statusCode, 429)
   assert.ok(Number(res.headers['Retry-After']) >= 1)
+})
+
+test('una ruta async que lanza un error responde 500 genérico con requestId', async () => {
+  const portal = await startPortal()
+  const from = portal.supabase.from.bind(portal.supabase)
+  portal.supabase.from = (table) => {
+    if (table === 'municipios') throw new Error('fallo de prueba')
+    return from(table)
+  }
+  const consoleError = console.error
+  console.error = () => {}
+  try {
+    const response = await portal.get('/admin/municipios', TOKENS.admin)
+    assert.equal(response.status, 500)
+    const body = await response.json()
+    assert.equal(body.error, 'Error interno del servidor.')
+    assert.ok(body.requestId)
+  } finally {
+    console.error = consoleError
+    await portal.close()
+  }
 })
