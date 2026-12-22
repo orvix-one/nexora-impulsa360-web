@@ -5,7 +5,7 @@ import { notifyError, notifySuccess, notifyWarning, requestConfirmation } from '
 import {
   activadoresElegibles, ESTADOS_VIAJE, etiquetaEstadoViaje, fechaHoraBolivia, filtrarViajes, opcionesMunicipio,
 } from '../lib/viajes'
-import { contarRegistros } from '../lib/textUtils'
+import { contarRegistros } from '../../shared/texto.js'
 import SelectorActivadores from '../components/SelectorActivadores.vue'
 import SelectorBuscable from '../components/SelectorBuscable.vue'
 

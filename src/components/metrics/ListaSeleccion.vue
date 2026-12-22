@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { containsNormalized } from '../../lib/textUtils'
+import { containsNormalized } from '../../../shared/texto.js'
 
 const props = defineProps({
   grupos: { type: Array, required: true },

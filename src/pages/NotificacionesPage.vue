@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
 import { notifyError, notifySuccess, notifyWarning } from '../lib/feedback'
-import { containsNormalized, contarRegistros } from '../lib/textUtils'
+import { containsNormalized, contarRegistros } from '../../shared/texto.js'
 
 const { isAdmin } = useAuth()
 const initializing = ref(true)

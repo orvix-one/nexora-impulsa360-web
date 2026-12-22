@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation } from '../lib/feedback'
 import { deduplicarPlazasCatalogo } from '../lib/plazas'
-import { contarRegistros } from '../lib/textUtils'
+import { contarRegistros } from '../../shared/texto.js'
 
 const catalogo = ref({ equipos: [], plazas: [], facturadores: [] })
 const usuarios = ref([])

@@ -1,5 +1,5 @@
 // @ts-check
-import { isValidEmail, normalizeEmail } from './textUtils.js'
+import { isValidEmail, normalizeEmail } from '../../shared/texto.js'
 
 export const ROLES = ['activador', 'lider', 'facturador', 'administrador', 'banco']
 const ROLES_GLOBALES = ['administrador', 'banco']

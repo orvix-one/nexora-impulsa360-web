@@ -10,7 +10,7 @@ import {
   notifyWarning,
   requestPasswordConfirmation,
 } from '../lib/feedback'
-import { contarRegistros, isValidEmail, normalizeEmail, normalizeText } from '../lib/textUtils'
+import { contarRegistros, isValidEmail, normalizeEmail, normalizeText } from '../../shared/texto.js'
 import { useAuth } from '../lib/authStore'
 import { etiquetaCiudadActivacion, etiquetaOrigenZona } from '../lib/plazas'
 import { logClientError } from '../lib/logging'

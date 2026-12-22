@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ajustarRoles, fijarPrincipal, formularioDesdeUsuario, formularioVacio, marcarLider, participaEnEquipo, payloadUsuario, rolesConEquipos, sumarEquiposLiderados, validarContrasena, validarFormulario } from '../src/lib/usuarios.js'
-import { contarRegistros } from '../src/lib/textUtils.js'
+import { contarRegistros } from '../shared/texto.js'
 
 const nuevo = () => ({ ...formularioVacio(), nombre: 'Ana', email: ' Ana@Mail.com ', password: 'Segura#2026x' })
 

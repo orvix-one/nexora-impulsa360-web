@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
-import { containsNormalized, contarRegistros } from '../lib/textUtils'
+import { containsNormalized, contarRegistros } from '../../shared/texto.js'
 import { notifyError, notifyInfo, notifySuccess } from '../lib/feedback'
 import { deduplicarPlazas, mismaPlaza, nombreLegiblePlaza } from '../lib/plazas'
 import { neutralizeExportRow } from '../lib/exportSafety'

@@ -1,8 +1,20 @@
 // @ts-check
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 /** @param {unknown} value */
 export function normalizeText(value) {
   return typeof value === 'string' ? value.trim() : ''
+}
+
+/** @param {unknown} value */
+export function normalizeEmail(value) {
+  return normalizeText(value).toLowerCase()
+}
+
+/** @param {unknown} value */
+export function isValidEmail(value) {
+  return EMAIL_REGEX.test(normalizeEmail(value))
 }
 
 /** @param {unknown} value */
@@ -22,4 +34,9 @@ export function containsNormalized(value, query) {
   }
 
   return sinTildes(value).includes(normalizedQuery)
+}
+
+/** @param {number} total */
+export function contarRegistros(total) {
+  return total === 1 ? '1 registro' : `${total} registros`
 }

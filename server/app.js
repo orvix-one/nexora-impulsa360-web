@@ -19,7 +19,7 @@ import { registrarRutasEventos } from './eventos.js'
 import { registrarRutasPlazaMunicipios } from './plazaMunicipios.js'
 import { cambiarAcceso, tieneHistorial } from './usuarios.js'
 import { APP_BUILD_MINIMO, URL_TIENDA_APP } from './versionApp.js'
-import { normalizeText } from '../shared/texto.js'
+import { isValidEmail, normalizeEmail, normalizeText } from '../shared/texto.js'
 import { esUuid } from '../shared/uuid.js'
 import {
   activationClassificationUpdate,
@@ -30,7 +30,6 @@ import {
   validateActivationTextLengths,
 } from '../shared/activationEditing.js'
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ACTIVATION_EDITABLE_FIELDS = new Set([
   'nombres_cliente',
   'apellidos_cliente',
@@ -175,14 +174,6 @@ function normalizeNullableText(value) {
 
 function normalizeOrganizationName(value) {
   return normalizeText(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-}
-
-function normalizeEmail(value) {
-  return normalizeText(value).toLowerCase()
-}
-
-function isValidEmail(value) {
-  return EMAIL_REGEX.test(normalizeEmail(value))
 }
 
 function isStrongPassword(value) {

@@ -1,5 +1,5 @@
 // @ts-check
-import { containsNormalized } from './textUtils.js'
+import { containsNormalized } from '../../shared/texto.js'
 
 export const ESTADOS_VIAJE = [
   { value: 'en_curso', label: 'En curso' },
