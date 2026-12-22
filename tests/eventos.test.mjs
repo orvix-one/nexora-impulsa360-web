@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validarEvento } from '../server/eventos.js'
-import { SIN_LUGAR, accionesEvento, accionesLugar, indicePasoRadio, PASOS_RADIO, cuandoEvento, estadoEvento, filtrarEventos, momentoEvento, rangoEvento, resumenEvento } from '../src/lib/eventos.js'
+import { SIN_LUGAR, accionesEvento, accionesLugar, indicePasoRadio, PASOS_RADIO, cuandoEvento, estadoEvento, filtrarEventos, momentoEvento, rangoEvento, resumenEvento } from '../shared/eventos.js'
 
 const ID = '10000000-0000-0000-0000-000000000001'
 const LUGAR = '20000000-0000-0000-0000-000000000002'

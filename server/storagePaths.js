@@ -1,4 +1,4 @@
-const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '')
+import { normalizeText } from '../shared/texto.js'
 
 // Stored photo values with this prefix live in Cloudflare R2 under the same object path; anything else is Supabase Storage.
 export const R2_STORED_PREFIX = 'r2:'

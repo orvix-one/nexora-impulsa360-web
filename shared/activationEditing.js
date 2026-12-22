@@ -1,3 +1,4 @@
+// @ts-check
 export const ACTIVATION_CATEGORIES = [
   { key: 'comercio', label: 'Comercio' },
   { key: 'tienda_barrio', label: 'Tienda de barrio' },
@@ -146,6 +147,7 @@ export function normalizeActivationClassification(values = {}, original = {}) {
   const knownType = ACTIVATION_TYPES_BY_CATEGORY[category]?.some((item) => item.key === activationType)
   const preservesHistoricalType = category === inferActivationCategory(original) &&
     activationType === original.tipo_activacion
+  /** @type {Record<string, unknown>} */
   const normalized = {
     ...values,
     base_activacion: activationBaseFor(category, activationType),

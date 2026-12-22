@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { indicePasoRadio, PASOS_RADIO } from '../lib/eventos'
+import { indicePasoRadio, PASOS_RADIO } from '../../shared/eventos.js'
 
 defineProps({ etiqueta: { type: String, default: 'Radio' } })
 const radio = defineModel({ type: Number, required: true })

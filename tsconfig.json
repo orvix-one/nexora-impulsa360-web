@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src/**/*.js", "server/**/*.js", "api/**/*.js", "supabase/database.types.ts"]
+  "include": ["src/**/*.js", "shared/**/*.js", "server/**/*.js", "api/**/*.js", "supabase/database.types.ts"]
 }

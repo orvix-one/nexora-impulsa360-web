@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ChartCard from '../../components/metrics/ChartCard.vue'
 import TableScroll from '../../components/metrics/TableScroll.vue'
-import { ESTADOS_EVENTO } from '../../lib/eventos'
+import { ESTADOS_EVENTO } from '../../../shared/eventos.js'
 import { resolverPeriodo } from '../../lib/metrics/filtros'
 import { formatDecimal, formatNumber, haceCuanto } from '../../lib/metrics/formato'
 import { agruparPorEstado, calcularEventos } from '../../lib/metrics/rendimientoEventos'

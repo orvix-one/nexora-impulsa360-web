@@ -72,6 +72,6 @@ test('tipo_tienda solo se sincroniza y envía si cambió el tamaño', () => {
 })
 
 test('el PATCH usa la validación de clasificación corregida', () => {
-  assert.match(serverSource, /import \{[\s\S]*?validateActivationClassification,?[\s\S]*?\} from '\.\.\/src\/lib\/activationEditing\.js'/)
+  assert.match(serverSource, /import \{[\s\S]*?validateActivationClassification,?[\s\S]*?\} from '\.\.\/shared\/activationEditing\.js'/)
   assert.match(serverSource, /Object\.assign\(updatePayload, activationClassificationUpdate\(normalizedClassification\)\)/)
 })

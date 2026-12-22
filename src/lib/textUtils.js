@@ -4,18 +4,7 @@ export function normalizeText(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
 }
 
-function sinTildes(value) {
-  return normalizeText(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-}
-
-export function containsNormalized(value, query) {
-  const normalizedQuery = sinTildes(query)
-  if (!normalizedQuery) {
-    return true
-  }
-
-  return sinTildes(value).includes(normalizedQuery)
-}
+export { containsNormalized } from '../../shared/texto.js'
 
 export function normalizeEmail(value) {
   return normalizeText(value)

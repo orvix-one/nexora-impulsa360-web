@@ -1,6 +1,6 @@
 // Admin API for trips (an activator working in another municipio between two dates) and the municipio catalog they point to.
+import { esUuid } from '../shared/uuid.js'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** @param {{ nombre: string, nombre_comun?: string | null }} municipio */
 export function nombreMunicipio(municipio) {
@@ -13,7 +13,7 @@ export function nombreMunicipio(municipio) {
  */
 export function validarNuevoViaje(body) {
   const activadorIds = Array.isArray(body?.activador_ids) ? [...new Set(body.activador_ids)] : []
-  if (!activadorIds.length || activadorIds.some((id) => typeof id !== 'string' || !UUID.test(id))) {
+  if (!activadorIds.length || activadorIds.some((id) => !esUuid(id))) {
     return { error: 'Selecciona al menos un activador.' }
   }
   const municipioId = Number(body?.municipio_id)
@@ -133,7 +133,7 @@ export function registrarRutasViajes(app, { adminSupabase, asyncRoute, jsonError
 
   app.post('/admin/viajes/:viajeId/cancelar', asyncRoute(async (req, res) => {
     const viajeId = String(req.params.viajeId ?? '')
-    if (!UUID.test(viajeId)) { jsonError(res, 400, 'Viaje invalido.'); return }
+    if (!esUuid(viajeId)) { jsonError(res, 400, 'Viaje invalido.'); return }
     const { data, error } = await adminSupabase.from('viajes')
       .update({ cancelado_at: new Date().toISOString() }).eq('id', viajeId).is('cancelado_at', null).select('id')
     if (error) { jsonError(res, 500, 'No se pudo cancelar el viaje.', error.message); return }

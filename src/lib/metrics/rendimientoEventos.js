@@ -1,7 +1,7 @@
 // @ts-check
 // Per-event performance and live progress for the Metrics Eventos tab, computed from the already filtered activations.
 
-import { ESTADOS_EVENTO } from '../eventos.js'
+import { ESTADOS_EVENTO } from '../../../shared/eventos.js'
 import { fechaRegistro } from './fechas.js'
 import { esComercioNuevo } from './identidad.js'
 

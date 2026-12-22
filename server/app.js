@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import express from 'express'
 import { crearClienteAdmin, crearClienteUsuario } from './plataforma/supabase.js'
 import { fetchActivaciones } from './activacionesExportacion.js'
-import { aplicarAlcanceLider, esUuid, resolverAlcanceLider } from './alcanceLider.js'
+import { aplicarAlcanceLider, resolverAlcanceLider } from './alcanceLider.js'
 import { resolveMovilUser, resolvePortalUser } from './portalAuth.js'
 import { resolveStorageLocation, resolveStorageObjectPathFromFotoUrl, toR2StoredValue } from './storagePaths.js'
 import { createR2BackupStorage, createR2Storage, R2_USO_KEY, registrarUsoR2 } from './r2.js'
@@ -19,6 +19,8 @@ import { registrarRutasEventos } from './eventos.js'
 import { registrarRutasPlazaMunicipios } from './plazaMunicipios.js'
 import { cambiarAcceso, tieneHistorial } from './usuarios.js'
 import { APP_BUILD_MINIMO, URL_TIENDA_APP } from './versionApp.js'
+import { normalizeText } from '../shared/texto.js'
+import { esUuid } from '../shared/uuid.js'
 import {
   activationClassificationUpdate,
   isCreditosEligible,
@@ -26,7 +28,7 @@ import {
   normalizeActivationClassification,
   validateActivationClassification,
   validateActivationTextLengths,
-} from '../src/lib/activationEditing.js'
+} from '../shared/activationEditing.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ACTIVATION_EDITABLE_FIELDS = new Set([
@@ -165,10 +167,6 @@ const SUPABASE_FREE_PLAN_REFERENCE = Object.freeze({
 })
 const R2_FREE_PLAN_STORAGE_BYTES = 10 * GB
 const INTERNAL_TEAM_NAME = 'Equipo administrativo'
-
-function normalizeText(value) {
-  return typeof value === 'string' ? value.trim() : ''
-}
 
 function normalizeNullableText(value) {
   const normalized = normalizeText(value)

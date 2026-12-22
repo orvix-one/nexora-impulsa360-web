@@ -31,7 +31,7 @@ import {
   secondaryPhotoLabel,
   validateActivationEdit,
   validateActivationTextLengths,
-} from '../lib/activationEditing'
+} from '../../shared/activationEditing.js'
 
 const props = defineProps({
   activaciones: {

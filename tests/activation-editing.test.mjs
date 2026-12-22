@@ -15,7 +15,7 @@ import {
   validateActivationClassification,
   validateActivationEdit,
   validateActivationTextLengths,
-} from '../src/lib/activationEditing.js'
+} from '../shared/activationEditing.js'
 
 const commerce = {
   tipo_grupo: 'comercio', tipo_activacion: 'comercio', base_activacion: 'comercio',

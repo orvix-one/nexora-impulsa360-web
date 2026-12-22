@@ -5,7 +5,7 @@ import { apiRequest } from '../lib/api'
 import { notifyError, notifySuccess, notifyWarning, requestConfirmation } from '../lib/feedback'
 import {
   cuandoEvento, ESTADOS_EVENTO, etiquetaEstadoEvento, filtrarEventos, opcionesLugar, RADIO_INICIAL, rangoEvento, SIN_LUGAR,
-} from '../lib/eventos'
+} from '../../shared/eventos.js'
 import { activadoresElegibles } from '../lib/viajes'
 import { containsNormalized, contarRegistros } from '../lib/textUtils'
 import EditorLugar from '../components/EditorLugar.vue'

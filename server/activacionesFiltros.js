@@ -1,7 +1,7 @@
 // @ts-check
 // Filters shared by the activations list and both exports, applied in SQL so the count and the Excel always match.
+import { esUuid } from '../shared/uuid.js'
 const FECHA = /^(\d{4}-\d{2}-\d{2})/
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ENTERO = /^[1-9]\d{0,9}$/
 
 /**
@@ -32,7 +32,7 @@ export function normalizarFiltros(raw = {}) {
   const plaza = texto(raw.plaza)
   const municipio = texto(raw.municipio)
   return {
-    plaza: UUID.test(plaza) ? plaza : '',
+    plaza: esUuid(plaza) ? plaza : '',
     municipio: ENTERO.test(municipio) ? Number(municipio) : null,
     impulsador: texto(raw.impulsador),
     fechaDesde,

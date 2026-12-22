@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import ExcelJS from 'exceljs'
-import { ACTIVATION_TYPES_BY_CATEGORY } from '../src/lib/activationEditing.js'
+import { ACTIVATION_TYPES_BY_CATEGORY } from '../shared/activationEditing.js'
 import { aFilaYolopago } from '../src/lib/reportes/yolopago/adaptador.js'
 import { COLUMNAS_YOLOPAGO } from '../src/lib/reportes/yolopago/columnas.js'
 import { nombreArchivoExcel } from '../src/lib/reportes/excel.js'

@@ -1,5 +1,5 @@
 // Catalog of events for the Metrics Eventos tab, limited to what the user's scope can see.
-import { estadoEvento } from '../src/lib/eventos.js'
+import { estadoEvento } from '../shared/eventos.js'
 import { aplicarAlcanceLider } from './alcanceLider.js'
 
 const PAGINA = 1000

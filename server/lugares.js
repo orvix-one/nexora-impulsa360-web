@@ -1,8 +1,8 @@
 // Admin API for saved places: a named point with a default radius that events can use, plus an OSM search to find them.
-import { accionesLugar, RADIO_INICIAL } from '../src/lib/eventos.js'
+import { accionesLugar, RADIO_INICIAL } from '../shared/eventos.js'
 import { nombresMunicipios } from './viajes.js'
+import { esUuid } from '../shared/uuid.js'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const BOLIVIA_BBOX = '-69.7,-22.95,-57.4,-9.6'
 const PHOTON_URL = 'https://photon.komoot.io/api/'
 
@@ -128,7 +128,7 @@ export function registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonErro
 
   app.patch('/admin/lugares/:lugarId', asyncRoute(async (req, res) => {
     const lugarId = String(req.params.lugarId ?? '')
-    if (!UUID.test(lugarId)) { jsonError(res, 400, 'Lugar invalido.'); return }
+    if (!esUuid(lugarId)) { jsonError(res, 400, 'Lugar invalido.'); return }
     const validacion = validarLugar(req.body, { parcial: true })
     if ('error' in validacion) { jsonError(res, 400, validacion.error); return }
     if (!Object.keys(validacion.lugar).length) { jsonError(res, 400, 'Nada que actualizar.'); return }
@@ -143,7 +143,7 @@ export function registrarRutasLugares(app, { adminSupabase, asyncRoute, jsonErro
 
   app.delete('/admin/lugares/:lugarId', asyncRoute(async (req, res) => {
     const lugarId = String(req.params.lugarId ?? '')
-    if (!UUID.test(lugarId)) { jsonError(res, 400, 'Lugar invalido.'); return }
+    if (!esUuid(lugarId)) { jsonError(res, 400, 'Lugar invalido.'); return }
     const actual = await lugarConUsos(lugarId)
     if (!actual) { jsonError(res, 404, 'Lugar no encontrado.'); return }
     if (!actual.acciones.eliminar) { jsonError(res, 409, 'Un lugar usado por eventos o activaciones no se puede eliminar.'); return }

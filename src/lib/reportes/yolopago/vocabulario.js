@@ -1,6 +1,6 @@
 // @ts-check
 // YoloPago's Google-Form wording for our internal activation codes. Unknown codes fall through as-is so nothing is silently blank.
-import { inferActivationCategory } from '../../activationEditing.js'
+import { inferActivationCategory } from '../../../../shared/activationEditing.js'
 
 export const ETIQUETA_MERCADOS = 'Mercados'
 export const ETIQUETA_TIENDAS = 'Tiendas de barrio (Santa Cruz, La Paz, El Alto)'

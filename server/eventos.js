@@ -1,12 +1,12 @@
 // Admin API for events: one or more activators assigned to an optional place over a date or hour range.
-import { accionesEvento, estadoEvento, resumenEvento } from '../src/lib/eventos.js'
+import { accionesEvento, estadoEvento, resumenEvento } from '../shared/eventos.js'
+import { esUuid } from '../shared/uuid.js'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** @param {any} valor */
 export function idsActivadores(valor) {
   const ids = Array.isArray(valor) ? [...new Set(valor)] : []
-  if (!ids.length || ids.some((id) => typeof id !== 'string' || !UUID.test(id))) return null
+  if (!ids.length || ids.some((id) => !esUuid(id))) return null
   return ids
 }
 
@@ -22,7 +22,7 @@ export function validarEvento(body) {
   const fin = body?.fin ? new Date(body.fin) : null
   if (fin && (Number.isNaN(fin.getTime()) || fin <= inicio)) return { error: 'El fin debe ser posterior al inicio.' }
   const lugarId = body?.lugar_id ? String(body.lugar_id) : null
-  if (lugarId && !UUID.test(lugarId)) return { error: 'Lugar invalido.' }
+  if (lugarId && !esUuid(lugarId)) return { error: 'Lugar invalido.' }
   let radio = null
   if (lugarId) {
     radio = Number(body?.radio_m)
@@ -131,7 +131,7 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
 
   app.get('/admin/eventos/:eventoId', asyncRoute(async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
-    if (!UUID.test(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
+    if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const { data, error } = await adminSupabase.from('eventos').select(CAMPOS_EVENTO).eq('id', eventoId).maybeSingle()
     if (error) { jsonError(res, 500, 'No se pudo obtener el evento.', error.message); return }
     if (!data) { jsonError(res, 404, 'Evento no encontrado.'); return }
@@ -160,7 +160,7 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
 
   app.post('/admin/eventos/:eventoId/activadores', asyncRoute(async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
-    if (!UUID.test(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
+    if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const activadorIds = idsActivadores(req.body?.activador_ids)
     if (!activadorIds) { jsonError(res, 400, 'Selecciona al menos un activador.'); return }
     const evento = await cargarEvento(adminSupabase, eventoId)
@@ -176,7 +176,7 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
 
   app.post('/admin/eventos/:eventoId/finalizar', asyncRoute(async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
-    if (!UUID.test(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
+    if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const evento = await cargarEvento(adminSupabase, eventoId)
     if (!evento) { jsonError(res, 404, 'Evento no encontrado.'); return }
     if (!evento.acciones.finalizar) { jsonError(res, 409, 'Solo se puede finalizar un evento en curso.'); return }
@@ -188,7 +188,7 @@ export function registrarRutasEventos(app, { adminSupabase, asyncRoute, jsonErro
 
   app.post('/admin/eventos/:eventoId/cancelar', asyncRoute(async (req, res) => {
     const eventoId = String(req.params.eventoId ?? '')
-    if (!UUID.test(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
+    if (!esUuid(eventoId)) { jsonError(res, 400, 'Evento invalido.'); return }
     const evento = await cargarEvento(adminSupabase, eventoId)
     if (!evento) { jsonError(res, 404, 'Evento no encontrado.'); return }
     if (!evento.acciones.cancelar) {

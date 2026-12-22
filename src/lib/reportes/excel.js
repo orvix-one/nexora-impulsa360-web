@@ -1,6 +1,6 @@
 // @ts-check
 // Portal's own Excel export (internal vocabulary, grouped by activation category). Client-neutral: no YoloPago wording here.
-import { activationCategoryLabel, inferActivationCategory } from '../activationEditing.js'
+import { activationCategoryLabel, inferActivationCategory } from '../../../shared/activationEditing.js'
 import { neutralizeExportRow } from '../exportSafety.js'
 import { etiquetaCiudadActivacion, etiquetaOrigenZona } from '../plazas.js'
 import { nombreArchivoReporte } from './nombreArchivo.js'

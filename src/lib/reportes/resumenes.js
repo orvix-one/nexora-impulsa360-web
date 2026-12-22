@@ -1,6 +1,6 @@
 // @ts-check
 // Per-event and per-trip summaries of the exported activations, so they follow the same filters and leader scope.
-import { inferActivationCategory } from '../activationEditing.js'
+import { inferActivationCategory } from '../../../shared/activationEditing.js'
 
 const DIA_MS = 24 * 3600 * 1000
 

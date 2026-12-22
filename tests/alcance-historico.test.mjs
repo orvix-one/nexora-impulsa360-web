@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { aplicarAlcanceLider, esUuid, expresionAlcanceLider } from '../server/alcanceLider.js'
+import { aplicarAlcanceLider, expresionAlcanceLider } from '../server/alcanceLider.js'
+import { esUuid } from '../shared/uuid.js'
 import { fetchActivaciones } from '../server/activacionesExportacion.js'
 
 const lider = '10000000-0000-0000-0000-000000000001'
