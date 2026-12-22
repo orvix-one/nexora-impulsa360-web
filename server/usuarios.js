@@ -23,13 +23,15 @@ export const REFERENCIAS_HISTORIAL = Object.freeze([
 const BAN_INDEFINIDO = '876000h'
 
 /**
- * @param {import('@supabase/supabase-js').SupabaseClient} db Service-role client.
+ * @param {import('./plataforma/supabase.js').Db} db Service-role client.
  * @param {string} usuarioId
  * @returns {Promise<boolean>}
  */
 export async function tieneHistorial(db, usuarioId) {
+  // Table names come from a runtime list, which the generated per-table types cannot check.
+  const dbSinTipos = /** @type {import('@supabase/supabase-js').SupabaseClient} */ (/** @type {unknown} */ (db))
   const conteos = await Promise.all(REFERENCIAS_HISTORIAL.map(([tabla, columna]) =>
-    db.from(tabla).select(columna, { count: 'exact', head: true }).eq(columna, usuarioId)))
+    dbSinTipos.from(tabla).select(columna, { count: 'exact', head: true }).eq(columna, usuarioId)))
   const fallido = conteos.find((item) => item.error)
   if (fallido) throw new Error(`No se pudo verificar el historial del usuario: ${fallido.error?.message}`)
   return conteos.some((item) => (item.count ?? 0) > 0)
@@ -37,7 +39,7 @@ export async function tieneHistorial(db, usuarioId) {
 
 /**
  * Banning revokes refresh tokens, so a disabled user is signed out within one access-token lifetime.
- * @param {import('@supabase/supabase-js').SupabaseClient} db Service-role client.
+ * @param {import('./plataforma/supabase.js').Db} db Service-role client.
  * @param {string} authUserId
  * @param {boolean} habilitado
  */

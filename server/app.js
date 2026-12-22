@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import express from 'express'
-import { createClient } from '@supabase/supabase-js'
+import { crearClienteAdmin, crearClienteUsuario } from './plataforma/supabase.js'
 import { fetchActivaciones } from './activacionesExportacion.js'
 import { aplicarAlcanceLider, esUuid, resolverAlcanceLider } from './alcanceLider.js'
 import { resolveMovilUser, resolvePortalUser } from './portalAuth.js'
@@ -754,12 +754,7 @@ export function createAdminApiApp({
     configuredStorageLimitBytes == null ? 'supabase_free_default' : 'env_admin_storage_limit_mb'
   const databaseLimitSource =
     configuredDatabaseLimitBytes == null ? 'supabase_free_default' : 'env_admin_database_limit_mb'
-  const adminSupabase = injectedSupabase ?? createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  })
+  const adminSupabase = injectedSupabase ?? crearClienteAdmin(env)
   const r2 = injectedR2 === undefined ? createR2Storage(env) : injectedR2
   const r2Respaldos = injectedR2Respaldos === undefined ? createR2BackupStorage(env) : injectedR2Respaldos
   const fotoStorage = createFotoStorage({ adminSupabase, bucketName: activacionesBucket, r2 })
@@ -769,10 +764,7 @@ export function createAdminApiApp({
     ? configuredRetentionDays
     : ARCHIVE_DEFAULT_RETENTION_DAYS
   // auth.uid()-based SQL helpers (e.g. puede_leer_foto_activacion_equipo) must run with the caller's JWT, not the service role.
-  const createUserSupabase = injectedCreateUserSupabase ?? ((token) => createClient(env.SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
-    auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  }))
+  const createUserSupabase = injectedCreateUserSupabase ?? ((token) => crearClienteUsuario(env, token))
 
   async function attachUserRoles(users) {
     if (!users.length) return users
@@ -1142,9 +1134,7 @@ export function createAdminApiApp({
       return
     }
 
-    const verificationClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    })
+    const verificationClient = crearClienteAdmin(env)
     const { data, error } = await verificationClient.auth.signInWithPassword({
       email: authEmail,
       password,
