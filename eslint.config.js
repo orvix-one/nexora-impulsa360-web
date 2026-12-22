@@ -22,4 +22,21 @@ export default [
     files: ['server/**/*.js', 'api/**/*.js', 'scripts/**/*.mjs', 'tests/**/*.mjs', 'vite.config.js', 'eslint.config.js'],
     languageOptions: { globals: { ...globals.node } },
   },
+  ...importBoundaries(),
 ]
+
+function importBoundaries() {
+  const restrict = (files, patterns) => ({ files, rules: { 'no-restricted-imports': ['error', { patterns }] } })
+  const platform = 'server/platform is domain-agnostic: import only from server/platform and packages.'
+  return [
+    restrict(['src/**/*.{js,vue}'], [
+      { regex: '^(\\.\\./)+server/', message: 'The SPA talks to the API over HTTP (src/lib/api.js); move shared rules to shared/.' },
+    ]),
+    restrict(['shared/**/*.js'], [
+      { regex: '^\\.\\./', message: 'shared/ runs in the browser and in Node: import only from shared/.' },
+      { regex: '^[^.]', message: 'shared/ holds pure rules without dependencies.' },
+    ]),
+    restrict(['server/platform/*.js'], [{ regex: '^\\.\\./', message: platform }]),
+    restrict(['server/platform/*/**/*.js'], [{ regex: '^\\.\\./\\.\\./', message: platform }]),
+  ]
+}

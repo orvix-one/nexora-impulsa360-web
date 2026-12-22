@@ -11,7 +11,8 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - `src/lib/api.js`: the only HTTP client (`apiRequest`); `src/lib/authStore.js`: session + profile.
 - `server/app.js`: the API (`/portal/*` scoped reads, `/admin/*` writes, `/evidencia/*` photo links). Helpers in `server/*.js`; `server/portalAuth.js` resolves the user.
 - `server/platform/`: domain-agnostic infrastructure (HTTP, auth guards, signed links, Supabase clients). It knows no tables and imports nothing from the domain modules.
-- `shared/`: pure rules used by both the SPA and the API. It imports nothing from `src/` or `server/`.
+- `shared/`: pure rules used by both the SPA and the API, without dependencies. It imports nothing from `src/` or `server/`.
+- These boundaries, and `src/` never importing `server/`, are enforced by `no-restricted-imports` in `eslint.config.js`.
 - `api/index.js`: Vercel entry. `tests/`: `node:test`. `supabase/`: schema and migrations (with README).
 
 ## Practices
