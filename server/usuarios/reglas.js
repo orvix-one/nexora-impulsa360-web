@@ -1,12 +1,10 @@
 // @ts-check
-// Pure user rules: role selection, allowed states and the access flag shown to admins.
 import { normalizeText } from '../../shared/text.js'
 
 export const ROLES_PERMITIDOS = new Set(['activador', 'lider', 'facturador', 'administrador', 'banco'])
 export const PRIORIDAD_ROLES = ['administrador', 'lider', 'banco', 'facturador', 'activador']
 
 /**
- * @param {any} body
  * @param {string[]} [previousRoles]
  * @param {string | null} [previousRol]
  * @returns {{ roles: string[], rol: string }}
@@ -33,7 +31,6 @@ export const ESTADOS_PERMITIDOS = new Set(['activo', 'inhabilitado'])
 /**
  * @param {{ equipos: { id: string, activo: boolean }[] }} options
  * @param {unknown[]} ids
- * @returns {string[] | null} Null when any id is unknown or inactive.
  */
 export function equiposActivosONull(options, ids) {
   const unique = [...new Set(ids.map(normalizeText).filter(Boolean))]

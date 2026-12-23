@@ -1,15 +1,10 @@
 // @ts-check
-// Organization routes: teams with their leader and biller history, and the options to assign them.
 import { normalizeNullableText, normalizeText } from '../../shared/text.js'
 import { cargarOpcionesOrganizacion } from './datos.js'
 
 const NOMBRE_EQUIPO_INTERNO = 'Equipo administrativo'
 
-/**
- * Mount after the admin guards.
- * @param {import('express').Express} app
- * @param {{ adminSupabase: import('../platform/supabase.js').Db, jsonError: typeof import('../platform/http/errors.js').jsonError, requireAdminReauthentication: import('express').RequestHandler }} deps
- */
+/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
 export function registrarRutasOrganizacion(app, { adminSupabase, jsonError, requireAdminReauthentication }) {
   app.get(
     '/admin/organization-options',

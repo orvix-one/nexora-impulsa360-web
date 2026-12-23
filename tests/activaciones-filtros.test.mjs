@@ -5,8 +5,8 @@ import {
   escaparLike,
   normalizarFiltros,
   resolverMunicipiosDePlaza,
-} from '../server/activacionesFiltros.js'
-import { conPlaza, conPlazaSinMunicipio, parsearPagina } from '../server/activacionesListado.js'
+} from '../server/activaciones/filtros.js'
+import { conPlaza, conPlazaSinMunicipio, parsearPagina } from '../server/activaciones/listado.js'
 import { municipioPorEtiqueta, opcionesMunicipio } from '../src/lib/filtrosTerritorio.js'
 import { createFakeSupabase } from './helpers/fakeSupabase.mjs'
 

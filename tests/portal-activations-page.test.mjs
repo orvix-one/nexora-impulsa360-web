@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { SELECT_LISTADO_ACTIVACIONES } from '../server/activacionesListado.js'
+import { SELECT_LISTADO_ACTIVACIONES } from '../server/activaciones/listado.js'
 import { ACT, PLAZAS, TOKENS, startPortal } from './helpers/portalApp.mjs'
 
 async function conPortal(fn) {

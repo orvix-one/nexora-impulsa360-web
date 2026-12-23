@@ -1,5 +1,4 @@
 // @ts-check
-// Users data: profile, roles and team links, plus the lifecycle rules (disabled users keep their login but banned; only users without history can be deleted).
 import { normalizeText, foldText } from '../../shared/text.js'
 import { nombresMunicipios } from '../viajes.js'
 
@@ -30,7 +29,7 @@ export const REFERENCIAS_HISTORIAL = Object.freeze([
 const BAN_INDEFINIDO = '876000h'
 
 /**
- * @param {Db} db Service-role client.
+ * @param {Db} db
  * @param {string} usuarioId
  * @returns {Promise<boolean>}
  */
@@ -46,7 +45,7 @@ export async function tieneHistorial(db, usuarioId) {
 
 /**
  * Banning revokes refresh tokens, so a disabled user is signed out within one access-token lifetime.
- * @param {Db} db Service-role client.
+ * @param {Db} db
  * @param {string} authUserId
  * @param {boolean} habilitado
  */

@@ -7,7 +7,7 @@ import {
   etiquetaCiudadActivacion,
   SIN_CIUDAD_REGISTRADA,
 } from '../src/lib/plazas.js'
-import { fetchActivaciones } from '../server/activacionesExportacion.js'
+import { fetchActivaciones } from '../server/activaciones/exportacion.js'
 import { COLUMNAS_EXCEL, generarExcel } from '../src/lib/reportes/excel.js'
 import { crearContexto } from '../src/lib/metrics/identidad.js'
 import { construirOpciones } from '../src/lib/metrics/filtros.js'

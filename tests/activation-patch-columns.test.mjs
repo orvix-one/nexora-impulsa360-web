@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { ACTIVATION_EDITABLE_FIELDS } from '../server/activaciones/reglas.js'
 
-const serverSource = readFileSync(new URL('../server/app.js', import.meta.url), 'utf8')
+const serverSource = readFileSync(new URL('../server/activaciones/rutas.js', import.meta.url), 'utf8')
 const componentSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
 
 test('PATCH permite observaciones, creditos y remesas pero no tipo_grupo', () => {
-  const allowlist = serverSource.match(/const ACTIVATION_EDITABLE_FIELDS = new Set\(\[([\s\S]*?)\]\)/)?.[1] ?? ''
+  const allowlist = [...ACTIVATION_EDITABLE_FIELDS].map((campo) => `'${campo}'`).join(',')
   const changesBuilder = componentSource.match(/function construirCambiosEdicion\(\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
 
   assert.match(allowlist, /['"]observaciones['"]/)
@@ -46,7 +47,7 @@ test('identidad y nombre comercial usan columnas independientes', () => {
 })
 
 test('nombres, apellidos y CI son editables e inicializados con null/valores reales', () => {
-  const allowlist = serverSource.match(/const ACTIVATION_EDITABLE_FIELDS = new Set\(\[([\s\S]*?)\]\)/)?.[1] ?? ''
+  const allowlist = [...ACTIVATION_EDITABLE_FIELDS].map((campo) => `'${campo}'`).join(',')
   assert.match(allowlist, /['"]nombres_cliente['"]/)
   assert.match(allowlist, /['"]apellidos_cliente['"]/)
   assert.match(allowlist, /['"]ci_cliente['"]/)
@@ -72,6 +73,6 @@ test('tipo_tienda solo se sincroniza y envía si cambió el tamaño', () => {
 })
 
 test('el PATCH usa la validación de clasificación corregida', () => {
-  assert.match(serverSource, /import \{[\s\S]*?validateActivationClassification,?[\s\S]*?\} from '\.\.\/shared\/activationEditing\.js'/)
+  assert.match(serverSource, /import \{[\s\S]*?validateActivationClassification,?[\s\S]*?\} from '(\.\.\/)+shared\/activationEditing\.js'/)
   assert.match(serverSource, /Object\.assign\(updatePayload, activationClassificationUpdate\(normalizedClassification\)\)/)
 })

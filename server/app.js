@@ -1,80 +1,33 @@
-import crypto from 'node:crypto'
 import express from 'express'
 import { createAdminClient, createUserClient } from './platform/supabase.js'
 import { createGuards } from './platform/auth/guards.js'
-import { sign, hasTokenFormat, verify } from './platform/signedLinks.js'
+import { hasTokenFormat } from './platform/signedLinks.js'
 import { buildAllowedOrigins, createCors } from './platform/http/cors.js'
 import { handleBodyParseError, jsonError, handleUnexpectedError, noCache } from './platform/http/errors.js'
 import { sanitizeLogDetails } from './platform/http/logs.js'
 import { createRateLimiter } from './platform/http/rateLimit.js'
 import { applySecurityHeaders, timingSafeEqualText } from './platform/http/security.js'
 import { parseLimit } from './platform/http/validation.js'
-import { fetchActivaciones } from './activacionesExportacion.js'
-import { aplicarAlcance, exigirAlcance } from './alcance.js'
+import { exigirAlcance } from './alcance.js'
 import { resolveMovilUser, resolvePortalUser } from './portalAuth.js'
 import { resolveStorageLocation, resolveStorageObjectPathFromFotoUrl, toR2StoredValue } from './storagePaths.js'
 import { createR2BackupStorage, createR2Storage, R2_USO_KEY, registrarUsoR2 } from './r2.js'
 import { createFotoStorage } from './fotoStorage.js'
 import { archivarFotos } from './archivarFotos.js'
 import { abrirFuentePostgres, respaldarDb, RESPALDO_ESTADO_KEY } from './respaldoDb.js'
-import { aplicarFiltrosActivaciones, normalizarFiltros, resolverMunicipiosDePlaza } from './activacionesFiltros.js'
-import { PLAZA_DEL_MUNICIPIO, SELECT_LISTADO_ACTIVACIONES, conPlazaSinMunicipio, parsearPagina } from './activacionesListado.js'
-import { cargarActivacionesMetricas } from './metricasActivaciones.js'
-import { cargarEventosMetricas } from './metricasEventos.js'
 import { registrarRutasViajes } from './viajes.js'
 import { registrarRutasLugares } from './lugares.js'
 import { registrarRutasEventos } from './eventos.js'
 import { registrarRutasPortalUsuarios, registrarRutasUsuarios } from './usuarios/rutas.js'
 import { cargarOpcionesOrganizacion } from './organizacion/datos.js'
 import { registrarRutasOrganizacion } from './organizacion/rutas.js'
+import { registrarRutasActivaciones, registrarRutasPortalActivaciones } from './activaciones/rutas.js'
+import { registrarRutasMetricas } from './metricas/rutas.js'
+import { verifyEvidenceToken } from './evidencias/enlaces.js'
 import { registrarRutasPortalTerritorio, registrarRutasTerritorio } from './territorio/rutas.js'
 import { APP_BUILD_MINIMO, URL_TIENDA_APP } from './versionApp.js'
-import { isValidEmail, normalizeEmail, normalizeNullableText, normalizeText } from '../shared/text.js'
-import { esUuid } from '../shared/uuid.js'
-import {
-  activationClassificationUpdate,
-  isCreditosEligible,
-  isRemesasEligible,
-  normalizeActivationClassification,
-  validateActivationClassification,
-  validateActivationTextLengths,
-} from '../shared/activationEditing.js'
+import { normalizeEmail, normalizeText } from '../shared/text.js'
 
-const ACTIVATION_EDITABLE_FIELDS = new Set([
-  'nombres_cliente',
-  'apellidos_cliente',
-  'ci_cliente',
-  'nombre_comercio',
-  'comercio',
-  'cliente',
-  'telefono_cliente',
-  'email_cliente',
-  'plaza',
-  'zona_activacion',
-  'tipo_activacion',
-  'resultado',
-  'estado',
-  'tipo_tienda',
-  'tamano_tienda',
-  'tipo_comercio',
-  'rubro_comercio',
-  'rubro_comercio_otro',
-  'comercio_fuera_mercado',
-  'observaciones',
-  'tipo_error',
-  'descripcion_error',
-  'descargo_app',
-  'registro',
-  'cash_in',
-  'cash_out',
-  'p2p',
-  'qr_fisico',
-  'respaldo',
-  'creditos',
-  'remesas',
-  'hubo_error',
-])
-const ALLOWED_STORE_SIZES = new Set(['Pequeña', 'Mediana', 'Grande'])
 const REQUIRED_ENV = [
   'SUPABASE_URL',
   'SUPABASE_SERVICE_ROLE_KEY',
@@ -90,7 +43,6 @@ const ADMIN_RATE_LIMIT = Object.freeze({
   maxRequests: 20,
 })
 const REQUEST_BODY_LIMIT = '1mb'
-const ACTIVATION_PHOTO_MAX_BYTES = 10 * 1024 * 1024
 const EVIDENCE_LINK_TYPES = Object.freeze({ principal: 'foto_url', 'cash-in': 'foto_cash_in' })
 const EVIDENCE_LINK_SIGNED_TTL_SECONDS = 300
 const EVIDENCE_LINK_RATE_LIMIT = Object.freeze({
@@ -106,30 +58,12 @@ const MOVIL_PHOTO_MAX_BYTES = 6 * 1024 * 1024
 const MOVIL_UPLOAD_URL_TTL_SECONDS = 15 * 60
 const MOVIL_READ_URL_TTL_SECONDS = 60 * 60
 const MOVIL_READ_MAX_VALUES = 20
-const PHOTO_SIGNED_TTL_SECONDS = 60 * 60
 const ARCHIVE_DEFAULT_RETENTION_DAYS = 2
 const ARCHIVE_CRON_BUDGET_MS = 270 * 1000
 const ARCHIVE_CRON_MAX_OBJECTS = 6000
 const ARCHIVE_PAGE_SIZE = 200
 const ARCHIVE_CONCURRENCY = 6
 
-export function buildEvidenceToken(secret, activacionId, tipo, objectPath) {
-  return sign(secret, activacionId, tipo, objectPath)
-}
-
-export function buildEvidencePath(activacionId, tipo, token) {
-  return `/evidencia/${activacionId}/${tipo}/${token}`
-}
-
-export function verifyEvidenceToken(secret, activacionId, tipo, objectPath, token) {
-  return verify(secret, token, activacionId, tipo, objectPath)
-}
-
-const ACTIVATION_PHOTO_TYPES = Object.freeze({
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-})
 const MB = 1024 * 1024
 const GB = 1024 * MB
 const SUPABASE_FREE_PLAN_REFERENCE = Object.freeze({
@@ -145,6 +79,8 @@ const SUPABASE_FREE_PLAN_REFERENCE = Object.freeze({
   support: 'Community support',
 })
 const R2_FREE_PLAN_STORAGE_BYTES = 10 * GB
+export { buildEvidencePath, buildEvidenceToken, verifyEvidenceToken } from './evidencias/enlaces.js'
+
 export function resolvePort(rawValue) {
   const parsedPort = Number(rawValue ?? 8787)
   if (!Number.isInteger(parsedPort) || parsedPort <= 0) {
@@ -159,35 +95,6 @@ function assertRequiredEnv(env) {
       throw new Error(`Falta variable de entorno requerida: ${envName}`)
     }
   }
-}
-
-function parseActivationPhotoBody(req, res, next) {
-  express.raw({ type: () => true, limit: ACTIVATION_PHOTO_MAX_BYTES })(req, res, (error) => {
-    if (!error) {
-      next()
-      return
-    }
-    if (error?.type === 'entity.too.large') {
-      jsonError(res, 413, 'La foto excede el limite de 10 MB.')
-      return
-    }
-    jsonError(res, 400, 'No se pudo procesar la foto enviada.')
-  })
-}
-
-function isValidActivationPhotoBuffer(buffer, mimeType) {
-  if (!Buffer.isBuffer(buffer) || !buffer.length) return false
-  if (mimeType === 'image/jpeg') {
-    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-  }
-  if (mimeType === 'image/png') {
-    return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-  }
-  if (mimeType === 'image/webp') {
-    return buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-  }
-  return false
 }
 
 function parseOptionalMegabytes(rawValue) {
@@ -212,46 +119,6 @@ function resolveActivacionesBucket(env) {
   }
 
   return 'fotos-activaciones'
-}
-
-async function attachActivationSignedPhotos(fotoStorage, bucketName, rows, evidenceSecret = null) {
-  const signed = await fotoStorage.signMany(rows.flatMap((row) => [row.foto_url, row.foto_cash_in]), PHOTO_SIGNED_TTL_SECONDS)
-  return rows.map((row) => ({
-    ...row,
-    foto_url_signed: signed.get(row.foto_url) ?? null,
-    foto_cash_in_signed: signed.get(row.foto_cash_in) ?? null,
-    foto_url_evidencia: buildEvidenceLinkPath(evidenceSecret, row, 'principal', bucketName),
-    foto_cash_in_evidencia: buildEvidenceLinkPath(evidenceSecret, row, 'cash-in', bucketName),
-  }))
-}
-
-async function attachActivationCreatorEmail(adminSupabase, rows) {
-  const ids = [...new Set(rows.map((row) => row?.usuario_id).filter(esUuid))]
-  const correos = new Map()
-  if (ids.length) {
-    const { data, error } = await adminSupabase.from('activadores').select('usuario_id,email').in('usuario_id', ids)
-    if (error) throw error
-    for (const perfil of data ?? []) {
-      const email = typeof perfil.email === 'string' ? perfil.email.trim() : ''
-      correos.set(perfil.usuario_id, email || null)
-    }
-  }
-  return rows.map((row) => ({ ...row, usuario_email: correos.get(row.usuario_id) ?? null }))
-}
-
-function buildEvidenceLinkPath(secret, row, tipo, bucketName) {
-  if (!secret || !row?.id) {
-    return null
-  }
-
-  const storedValue = tipo === 'principal' ? row.foto_url : row.foto_cash_in
-  const objectPath = resolveStorageObjectPathFromFotoUrl(storedValue, bucketName)
-
-  if (!objectPath) {
-    return null
-  }
-
-  return buildEvidencePath(row.id, tipo, buildEvidenceToken(secret, row.id, tipo, objectPath))
 }
 
 async function calculateBucketUsageBytes(adminSupabase, bucketName) {
@@ -725,86 +592,8 @@ export function createAdminApiApp({
   registrarRutasPortalTerritorio(app, { adminSupabase, jsonError })
   app.use(['/portal/users', '/portal/activations', '/portal/metrics'], exigirAlcance(adminSupabase, jsonError))
   registrarRutasPortalUsuarios(app, { adminSupabase, jsonError })
-
-  app.get('/portal/activations/page', async (req, res) => {
-    const filtros = await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query))
-    const { page, pageSize } = parsearPagina(req.query)
-    const construir = (select, options) => {
-      return aplicarAlcance(aplicarFiltrosActivaciones(adminSupabase.from('activaciones').select(select, options), filtros), req.alcance)
-    }
-    const base = construir(SELECT_LISTADO_ACTIVACIONES, { count: 'exact' })
-    if (!base) { res.json({ activations: [], total: 0, page, pageSize }); return }
-    const from = (page - 1) * pageSize
-    const { data, count, error } = await base
-      .order('fecha_activacion', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, from + pageSize - 1)
-    if (error?.code === 'PGRST103') {
-      const { count: total } = await construir('id', { count: 'exact', head: true })
-      res.json({ activations: [], total: total ?? 0, page, pageSize })
-      return
-    }
-    if (error) { jsonError(res, 500, 'No se pudo obtener activaciones.', error.message); return }
-    res.json({ activations: (data ?? []).map(conPlazaSinMunicipio), total: count ?? 0, page, pageSize })
-  })
-
-  app.get('/portal/metrics/activations', async (req, res) => {
-    const construirConsulta = (select, options) => {
-      return aplicarAlcance(adminSupabase.from('activaciones').select(select, options), req.alcance)
-    }
-    let activations
-    try {
-      activations = await cargarActivacionesMetricas({ construirConsulta, pageSize: metricsPageSize })
-    } catch (error) {
-      jsonError(res, 500, 'No se pudo obtener activaciones.', error?.message)
-      return
-    }
-    noCache(res)
-    res.json({ activations, generatedAt: new Date().toISOString() })
-  })
-
-  app.get('/portal/metrics/eventos', async (req, res) => {
-    let eventos
-    try {
-      eventos = await cargarEventosMetricas(adminSupabase, req.alcance)
-    } catch (error) {
-      jsonError(res, 500, 'No se pudo obtener los eventos.', error?.message)
-      return
-    }
-    noCache(res)
-    res.json({ eventos })
-  })
-
-  app.get('/portal/activations/export-rows', async (req, res) => {
-    const rows = await fetchActivaciones(adminSupabase, await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query)), req.alcance)
-    const conCorreo = await attachActivationCreatorEmail(adminSupabase, rows)
-    noCache(res)
-    res.json({
-      activations: conCorreo.map((row) => ({
-        ...row,
-        foto_url_evidencia: buildEvidenceLinkPath(env.EVIDENCE_LINK_SECRET, row, 'principal', activacionesBucket),
-        foto_cash_in_evidencia: buildEvidenceLinkPath(env.EVIDENCE_LINK_SECRET, row, 'cash-in', activacionesBucket),
-      })),
-    })
-  })
-
-  app.get('/portal/activations/:id', async (req, res) => {
-    const id = String(req.params.id ?? '')
-    if (!esUuid(id)) { jsonError(res, 400, 'Identificador de activacion invalido.'); return }
-    const query = aplicarAlcance(adminSupabase.from('activaciones').select(`*, municipio:municipio_id(${PLAZA_DEL_MUNICIPIO})`).eq('id', id), req.alcance)
-    if (!query) { jsonError(res, 404, 'Activacion no encontrada.'); return }
-    const { data, error } = await query.maybeSingle()
-    if (error) { jsonError(res, 500, 'No se pudo obtener la activacion.', error.message); return }
-    if (!data) { jsonError(res, 404, 'Activacion no encontrada.'); return }
-    try {
-      const conCorreo = await attachActivationCreatorEmail(adminSupabase, [conPlazaSinMunicipio(data)])
-      const [activation] = await attachActivationSignedPhotos(fotoStorage, activacionesBucket, conCorreo, env.EVIDENCE_LINK_SECRET)
-      res.json({ activation })
-    } catch (photoError) {
-      jsonError(res, 500, 'No se pudo preparar enlaces seguros de evidencias.', photoError?.message)
-    }
-  })
+  registrarRutasPortalActivaciones(app, { adminSupabase, jsonError, fotoStorage, activacionesBucket, evidenceSecret: env.EVIDENCE_LINK_SECRET })
+  registrarRutasMetricas(app, { adminSupabase, jsonError, metricsPageSize })
 
   app.use('/admin', authenticate, requireAdmin, createRateLimiter(ADMIN_RATE_LIMIT, (req) => req.user.usuario_id))
 
@@ -823,285 +612,19 @@ export function createAdminApiApp({
     requireAdminReauthentication,
     cargarOpcionesOrganizacion: () => cargarOpcionesOrganizacion(adminSupabase),
   })
+  registrarRutasActivaciones(app, {
+    adminSupabase,
+    jsonError,
+    fotoStorage,
+    activacionesBucket,
+    evidenceSecret: env.EVIDENCE_LINK_SECRET,
+    requireAdminReauthentication,
+  })
 
 
 
 
 
-
-  app.put(
-    '/admin/activaciones/:activacionId/fotos/:tipo',
-    parseActivationPhotoBody,
-    async (req, res) => {
-      const activacionId = normalizeText(req.params?.activacionId)
-      const tipo = normalizeText(req.params?.tipo).toLowerCase()
-      const fieldByType = { principal: 'foto_url', 'cash-in': 'foto_cash_in' }
-      const photoField = fieldByType[tipo]
-      const mimeType = normalizeText(req.headers['content-type']).split(';')[0].toLowerCase()
-      const extension = ACTIVATION_PHOTO_TYPES[mimeType]
-
-      if (!activacionId) {
-        jsonError(res, 400, 'Parametro activacionId requerido.')
-        return
-      }
-      if (!photoField) {
-        jsonError(res, 400, 'Tipo de foto invalido.')
-        return
-      }
-      if (!extension || !isValidActivationPhotoBuffer(req.body, mimeType)) {
-        jsonError(res, 415, 'La foto debe ser JPEG, PNG o WebP valido.')
-        return
-      }
-      if (req.body.length > ACTIVATION_PHOTO_MAX_BYTES) {
-        jsonError(res, 413, 'La foto excede el limite de 10 MB.')
-        return
-      }
-
-      const { data: existingRow, error: existingError } = await adminSupabase
-        .from('activaciones')
-        .select('id,foto_url,foto_cash_in')
-        .eq('id', activacionId)
-        .maybeSingle()
-      if (existingError) {
-        jsonError(res, 500, 'No se pudo leer la activacion.', existingError)
-        return
-      }
-      if (!existingRow?.id) {
-        jsonError(res, 404, 'No se encontro la activacion indicada.')
-        return
-      }
-
-      const newObjectPath = `portal-reemplazos/${photoField}/${crypto.randomUUID()}.${extension}`
-      let newStoredValue
-      try {
-        newStoredValue = await fotoStorage.uploadNew(newObjectPath, req.body, mimeType)
-      } catch (uploadError) {
-        jsonError(res, 500, 'No se pudo guardar la nueva foto.', uploadError)
-        return
-      }
-
-      const { data: updatedRow, error: updateError } = await adminSupabase
-        .from('activaciones')
-        .update({ [photoField]: newStoredValue })
-        .eq('id', activacionId)
-        .select('*')
-        .maybeSingle()
-      if (updateError || !updatedRow?.id) {
-        try {
-          await fotoStorage.remove([newStoredValue])
-        } catch (cleanupError) {
-          console.error('[admin-api] No se pudo limpiar una foto nueva sin referencia.', sanitizeLogDetails(cleanupError))
-        }
-        jsonError(res, updateError ? 500 : 404, updateError ? 'No se pudo actualizar la activacion.' : 'No se encontro la activacion indicada.', updateError)
-        return
-      }
-
-      const previousStoredValue = existingRow[photoField]
-      let warning = null
-      if (previousStoredValue && previousStoredValue !== newStoredValue) {
-        let removePreviousError = null
-        try {
-          await fotoStorage.remove([previousStoredValue])
-        } catch (error) {
-          removePreviousError = error
-        }
-        if (removePreviousError) {
-          warning = 'La foto fue reemplazada, pero no se pudo eliminar el archivo anterior.'
-          console.error('[admin-api] No se pudo eliminar una foto reemplazada.', sanitizeLogDetails(removePreviousError))
-        }
-      }
-
-      let activation
-      try {
-        const signedRows = await attachActivationSignedPhotos(fotoStorage, activacionesBucket, [updatedRow])
-        activation = signedRows[0]
-      } catch (signedUrlError) {
-        activation = {
-          ...updatedRow,
-          foto_url_signed: null,
-          foto_cash_in_signed: null,
-        }
-        warning = [warning, 'La foto fue reemplazada, pero su enlace seguro no esta disponible temporalmente.']
-          .filter(Boolean)
-          .join(' ')
-        console.error('[admin-api] No se pudo generar el enlace seguro de una foto reemplazada.', sanitizeLogDetails(signedUrlError))
-      }
-
-      res.json({ ok: true, activation, warning })
-    }
-  )
-
-  app.patch(
-    '/admin/activaciones/:activacionId',
-    async (req, res) => {
-      const activacionId = normalizeText(req.params?.activacionId)
-      const editReason = normalizeText(req.body?.motivoEdicion)
-      const activationCategory = normalizeText(req.body?.categoriaActivacion)
-      const changes = req.body?.changes
-      const unexpectedBodyFields = Object.keys(req.body ?? {}).filter(
-        (key) => !['changes', 'motivoEdicion', 'categoriaActivacion'].includes(key)
-      )
-
-      if (!activacionId) {
-        jsonError(res, 400, 'Parametro activacionId requerido.')
-        return
-      }
-      if (!editReason) {
-        jsonError(res, 400, 'El motivo de edicion es obligatorio.')
-        return
-      }
-      if (unexpectedBodyFields.length) {
-        jsonError(res, 400, `Campos de solicitud no permitidos: ${unexpectedBodyFields.join(', ')}.`)
-        return
-      }
-      if (!changes || typeof changes !== 'object' || Array.isArray(changes)) {
-        jsonError(res, 400, 'changes debe ser un objeto con los campos a modificar.')
-        return
-      }
-
-      const changeKeys = Object.keys(changes)
-      const forbiddenFields = changeKeys.filter((key) => !ACTIVATION_EDITABLE_FIELDS.has(key))
-      if (forbiddenFields.length) {
-        jsonError(res, 400, `Campos no permitidos: ${forbiddenFields.join(', ')}.`)
-        return
-      }
-      if (!changeKeys.length) {
-        jsonError(res, 400, 'No se enviaron cambios para guardar.')
-        return
-      }
-
-      const updatePayload = {}
-      for (const key of changeKeys) {
-        if (['comercio_fuera_mercado', 'descargo_app', 'registro', 'cash_in',
-          'cash_out', 'p2p', 'qr_fisico', 'respaldo', 'creditos', 'remesas', 'hubo_error'].includes(key)) {
-          if (key === 'comercio_fuera_mercado' && changes[key] === null) {
-            updatePayload[key] = null
-          } else if (typeof changes[key] !== 'boolean') {
-            jsonError(res, 400, `${key} debe ser booleano.`)
-            return
-          } else {
-            updatePayload[key] = changes[key]
-          }
-        } else {
-          updatePayload[key] = normalizeNullableText(changes[key])
-        }
-      }
-
-      if (updatePayload.email_cliente && !isValidEmail(updatePayload.email_cliente)) {
-        jsonError(res, 400, 'El correo del cliente no es valido.')
-        return
-      }
-      if (updatePayload.telefono_cliente && !/^\+?[0-9\s()-]{6,20}$/.test(updatePayload.telefono_cliente)) {
-        jsonError(res, 400, 'El telefono no tiene un formato valido.')
-        return
-      }
-      if (updatePayload.tamano_tienda && !ALLOWED_STORE_SIZES.has(updatePayload.tamano_tienda)) {
-        jsonError(res, 400, 'tamano_tienda debe ser Pequeña, Mediana o Grande.')
-        return
-      }
-      const textLengthError = validateActivationTextLengths(updatePayload)
-      if (textLengthError) {
-        jsonError(res, 400, textLengthError)
-        return
-      }
-
-      const { data: existingRow, error: existingErr } = await adminSupabase
-        .from('activaciones')
-        .select('*')
-        .eq('id', activacionId)
-        .maybeSingle()
-      if (existingErr) {
-        jsonError(res, 500, 'No se pudo leer la activacion.', existingErr.message)
-        return
-      }
-      if (!existingRow?.id) {
-        jsonError(res, 404, 'No se encontro la activacion indicada.')
-        return
-      }
-
-      const classificationKeys = new Set([
-        'tipo_activacion', 'tamano_tienda', 'tipo_tienda', 'tipo_comercio',
-        'rubro_comercio', 'rubro_comercio_otro', 'comercio_fuera_mercado',
-      ])
-      if (changeKeys.some((key) => classificationKeys.has(key))) {
-        const normalizedClassification = normalizeActivationClassification({
-          ...existingRow,
-          ...updatePayload,
-          tipo_grupo: activationCategory,
-        }, existingRow)
-        const classificationError = validateActivationClassification(normalizedClassification, existingRow)
-        if (classificationError) {
-          jsonError(res, 400, classificationError)
-          return
-        }
-        Object.assign(updatePayload, activationClassificationUpdate(normalizedClassification))
-      }
-
-      const eligibilityRow = {
-        ...existingRow,
-        ...updatePayload,
-        tipo_grupo: activationCategory || existingRow.tipo_grupo,
-      }
-      if (updatePayload.creditos === true && !isCreditosEligible(eligibilityRow)) {
-        jsonError(res, 400, 'Créditos no aplica al subtipo seleccionado.')
-        return
-      }
-      if (updatePayload.remesas === true && !isRemesasEligible(eligibilityRow)) {
-        jsonError(res, 400, 'Remesas no aplica al subtipo seleccionado.')
-        return
-      }
-
-      const actualUpdatePayload = Object.fromEntries(
-        Object.entries(updatePayload).filter(([key, value]) => {
-          const previousValue = existingRow[key] === '' ? null : existingRow[key]
-          return previousValue !== value
-        })
-      )
-      const actualChangeKeys = Object.keys(actualUpdatePayload)
-      if (!actualChangeKeys.length) {
-        jsonError(res, 400, 'No hay cambios nuevos para guardar.')
-        return
-      }
-
-      const mergedRow = { ...existingRow, ...actualUpdatePayload }
-      if (normalizeText(mergedRow.rubro_comercio).toLowerCase() === 'otro' &&
-        !normalizeText(mergedRow.rubro_comercio_otro)) {
-        jsonError(res, 400, 'rubro_comercio_otro es obligatorio cuando el rubro es Otro.')
-        return
-      }
-      if (mergedRow.hubo_error === true && !normalizeText(mergedRow.tipo_error)) {
-        jsonError(res, 400, 'tipo_error es obligatorio cuando hubo_error es verdadero.')
-        return
-      }
-      if (mergedRow.hubo_error === true && normalizeText(mergedRow.tipo_error) === 'Otro' &&
-        !normalizeText(mergedRow.descripcion_error)) {
-        jsonError(res, 400, 'descripcion_error es obligatoria cuando tipo_error es Otro.')
-        return
-      }
-
-      const { data: updatedRow, error: updateErr } = await adminSupabase
-        .from('activaciones')
-        .update(actualUpdatePayload)
-        .eq('id', activacionId)
-        .select('*')
-        .maybeSingle()
-      if (updateErr) {
-        jsonError(res, 500, 'No se pudo actualizar la activacion.', updateErr.message)
-        return
-      }
-      if (!updatedRow?.id) {
-        jsonError(res, 404, 'No se encontro la activacion al guardar los cambios.')
-        return
-      }
-
-      console.info('[admin-api] Activacion editada', {
-        activacionId,
-        camposModificados: actualChangeKeys,
-        fecha: new Date().toISOString(),
-      })
-      res.json({ activation: updatedRow })
-    }
-  )
 
 
 
@@ -1270,93 +793,6 @@ export function createAdminApiApp({
           respaldo,
           archive_retention_days: archiveRetentionDays,
         },
-      })
-    }
-  )
-
-  app.delete(
-    '/admin/activaciones/:activacionId',
-    requireAdminReauthentication,
-    async (req, res) => {
-      const activacionId = normalizeText(req.params?.activacionId)
-      if (!activacionId) {
-        jsonError(res, 400, 'Parametro activacionId requerido.')
-        return
-      }
-
-      const { data: existingRow, error: existingRowErr } = await adminSupabase
-        .from('activaciones')
-        .select('id, foto_url, foto_cash_in')
-        .eq('id', activacionId)
-        .maybeSingle()
-
-      if (existingRowErr) {
-        jsonError(res, 500, 'No se pudo leer la activacion.', existingRowErr.message)
-        return
-      }
-
-      if (!existingRow?.id) {
-        jsonError(res, 404, 'No se encontro la activacion indicada.')
-        return
-      }
-
-      const storedPhotoValues = [existingRow.foto_url, existingRow.foto_cash_in]
-        .filter((value) => resolveStorageObjectPathFromFotoUrl(value, activacionesBucket))
-      const storageObjectPaths = [...new Set(
-        storedPhotoValues.map((value) => resolveStorageObjectPathFromFotoUrl(value, activacionesBucket))
-      )]
-
-      const { data: deletedRows, error: deleteActivationErr } = await adminSupabase
-        .from('activaciones')
-        .delete()
-        .eq('id', activacionId)
-        .select('id')
-
-      if (deleteActivationErr) {
-        jsonError(res, 500, 'No se pudo eliminar la activacion.', deleteActivationErr.message)
-        return
-      }
-
-      const deletedActivation = Array.isArray(deletedRows) && deletedRows.length > 0
-      if (!deletedActivation) {
-        jsonError(res, 404, 'No se encontro la activacion indicada para eliminar.')
-        return
-      }
-
-      const photoDelete = {
-        attempted: storageObjectPaths.length > 0,
-        ok: true,
-        bucket: activacionesBucket,
-        object_paths: storageObjectPaths,
-        message: storageObjectPaths.length
-          ? 'Fotos eliminadas correctamente.'
-          : 'La activacion no tenia fotos asociadas.',
-      }
-
-      if (storageObjectPaths.length) {
-        try {
-          await fotoStorage.remove(storedPhotoValues)
-        } catch (removePhotoErr) {
-          photoDelete.ok = false
-          photoDelete.message = removePhotoErr.message
-        }
-      }
-
-      if (!photoDelete.ok) {
-        res.json({
-          ok: true,
-          warning:
-            'La activacion se elimino, pero no fue posible borrar la foto del almacenamiento.',
-          deleted_activation: true,
-          photoDelete,
-        })
-        return
-      }
-
-      res.json({
-        ok: true,
-        deleted_activation: true,
-        photoDelete,
       })
     }
   )

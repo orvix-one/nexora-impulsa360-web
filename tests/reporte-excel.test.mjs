@@ -3,7 +3,7 @@ import test from 'node:test'
 import ExcelJS from 'exceljs'
 import { COLUMNAS_EVENTOS, COLUMNAS_EXCEL, COLUMNAS_VIAJES, generarExcel } from '../src/lib/reportes/excel.js'
 import { diasViaje } from '../src/lib/reportes/resumenes.js'
-import { SELECT_EXPORTACION } from '../server/activacionesExportacion.js'
+import { SELECT_EXPORTACION } from '../server/activaciones/exportacion.js'
 
 const urlEvidencia = (ruta) => `https://portal.test${ruta}`
 

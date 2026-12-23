@@ -1,20 +1,9 @@
 // @ts-check
-// Territory routes: the bank's plazas over real geography (municipios) and the links between them.
 import { foldText, normalizeNullableText, normalizeText } from '../../shared/text.js'
 import { cargarMunicipios } from '../viajes.js'
 import { registrarRutasPlazaMunicipios } from './plazaMunicipios.js'
 
-/**
- * @typedef {object} DependenciasTerritorio
- * @property {import('../platform/supabase.js').Db} adminSupabase
- * @property {typeof import('../platform/http/errors.js').jsonError} jsonError
- * @property {import('express').RequestHandler} [requireAdminReauthentication]
- */
-
-/**
- * @param {import('express').Express} app
- * @param {DependenciasTerritorio} deps
- */
+/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
 export function registrarRutasPortalTerritorio(app, { adminSupabase, jsonError }) {
   app.get('/portal/plazas', async (_req, res) => {
     const { data, error } = await adminSupabase.from('plazas').select('id,nombre').eq('activa', true).order('nombre')
@@ -28,11 +17,7 @@ export function registrarRutasPortalTerritorio(app, { adminSupabase, jsonError }
   })
 }
 
-/**
- * Mount after the admin guards.
- * @param {import('express').Express} app
- * @param {Required<DependenciasTerritorio>} deps
- */
+/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
 export function registrarRutasTerritorio(app, { adminSupabase, jsonError, requireAdminReauthentication }) {
   registrarRutasPlazaMunicipios(app, { adminSupabase, jsonError, requireAdminReauthentication })
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { aplicarAlcance, expresionAlcanceLider } from '../server/alcance.js'
 import { esUuid } from '../shared/uuid.js'
-import { fetchActivaciones } from '../server/activacionesExportacion.js'
+import { fetchActivaciones } from '../server/activaciones/exportacion.js'
 
 const lider = '10000000-0000-0000-0000-000000000001'
 const liderAjeno = '10000000-0000-0000-0000-000000000009'
@@ -87,8 +87,8 @@ test('validacion: activador inhabilitado conserva su historial para el lider aut
   assert.deepEqual(idsAutorizados([integrante], lider), ['f1', 'f2', 'f5'])
   assert.deepEqual(idsAutorizados([], lider), ['f1', 'f2'], 'el historico propio no depende del equipo')
 
-  const handler = manejador("app.get('/portal/metrics/activations'", "app.get('/portal/activations/export-rows'")
-  const excelSource = readFileSync(new URL('../server/activacionesExportacion.js', import.meta.url), 'utf8')
+  const handler = manejador("app.get('/portal/metrics/activations'")
+  const excelSource = readFileSync(new URL('../server/activaciones/exportacion.js', import.meta.url), 'utf8')
   assert.doesNotMatch(handler, /estado/)
   assert.doesNotMatch(excelSource, /estado/, 'la exportacion tampoco filtra por estado')
 })
@@ -175,22 +175,22 @@ test('validacion: la exportacion devuelve exactamente el conjunto autorizado del
   }
 })
 
-const serverSource = readFileSync(new URL('../server/app.js', import.meta.url), 'utf8')
+const fuente = (archivo) => readFileSync(new URL(`../server/${archivo}`, import.meta.url), 'utf8')
+const serverSource = ['activaciones/rutas.js', 'metricas/rutas.js'].map(fuente).join('\n')
 
-function manejador(desde, hasta) {
+function manejador(desde) {
   const inicio = serverSource.indexOf(desde)
   assert.ok(inicio >= 0, `no se encontro ${desde}`)
-  const fin = serverSource.indexOf(hasta, inicio + desde.length)
+  const fin = serverSource.indexOf('\n  })\n', inicio)
   assert.ok(fin > inicio, `no se encontro el fin tras ${desde}`)
   return serverSource.slice(inicio, fin)
 }
 
-const FIN_HANDLERS_PORTAL = "app.use('/admin'"
 const handlersActivaciones = {
-  metricas: () => manejador("app.get('/portal/metrics/activations'", "app.get('/portal/activations/export-rows'"),
-  pagina: () => manejador("app.get('/portal/activations/page'", "app.get('/portal/metrics/activations'"),
-  exportRows: () => manejador("app.get('/portal/activations/export-rows'", "app.get('/portal/activations/:id'"),
-  detalle: () => manejador("app.get('/portal/activations/:id'", FIN_HANDLERS_PORTAL),
+  metricas: () => manejador("app.get('/portal/metrics/activations'"),
+  pagina: () => manejador("app.get('/portal/activations/page'"),
+  exportRows: () => manejador("app.get('/portal/activations/export-rows'"),
+  detalle: () => manejador("app.get('/portal/activations/:id'"),
 }
 
 test('metricas, listado y exportacion usan el alcance de la request y no excluyen por estado', () => {
@@ -213,10 +213,7 @@ test('el helper de alcance deriva el equipo actual y el lider autenticado, sin e
 })
 
 test('el detalle de una activacion enriquece la fila con el correo del activador', () => {
-  const funcion = serverSource.slice(
-    serverSource.indexOf('async function attachActivationCreatorEmail'),
-    serverSource.indexOf('function buildEvidenceLinkPath'),
-  )
+  const funcion = fuente('activaciones/datos.js')
   assert.match(funcion, /from\('activadores'\)\.select\('usuario_id,email'\)/)
   assert.match(funcion, /usuario_email/)
   assert.doesNotMatch(funcion, /\.eq\('estado'/, 'los correos no dependen del estado del perfil')

@@ -1,6 +1,6 @@
 // @ts-check
 // Filters shared by the activations list and both exports, applied in SQL so the count and the Excel always match.
-import { esUuid } from '../shared/uuid.js'
+import { esUuid } from '../../shared/uuid.js'
 const FECHA = /^(\d{4}-\d{2}-\d{2})/
 const ENTERO = /^[1-9]\d{0,9}$/
 
@@ -45,7 +45,7 @@ export function escaparLike(value) {
   return String(value).replace(/[\\%_]/g, (char) => `\\${char}`)
 }
 
-/** @param {import('./platform/supabase.js').Db} adminSupabase @param {FiltrosActivaciones} filtros @returns {Promise<FiltrosActivaciones>} */
+/** @param {import('../platform/supabase.js').Db} adminSupabase @param {FiltrosActivaciones} filtros @returns {Promise<FiltrosActivaciones>} */
 export async function resolverMunicipiosDePlaza(adminSupabase, filtros) {
   if (!filtros.plaza) return filtros
   const { data, error } = await adminSupabase.from('plaza_municipios').select('municipio_id').eq('plaza_id', filtros.plaza)

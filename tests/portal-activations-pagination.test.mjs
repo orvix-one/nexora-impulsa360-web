@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-const serverSource = readFileSync(new URL('../server/app.js', import.meta.url), 'utf8')
+const serverSource = ['activaciones/rutas.js', 'metricas/rutas.js'].map((f) => readFileSync(new URL(`../server/${f}`, import.meta.url), 'utf8')).join('\n')
 
-const metricasSource = readFileSync(new URL('../server/metricasActivaciones.js', import.meta.url), 'utf8')
+const metricasSource = readFileSync(new URL('../server/metricas/activaciones.js', import.meta.url), 'utf8')
 
 function handlerPage(source) {
   const inicio = source.indexOf("app.get('/portal/activations/page',")

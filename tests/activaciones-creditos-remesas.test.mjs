@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { COLUMNAS_EXCEL } from '../src/lib/reportes/excel.js'
+import { ACTIVATION_EDITABLE_FIELDS } from '../server/activaciones/reglas.js'
 
 const componentSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
-const serverSource = readFileSync(new URL('../server/app.js', import.meta.url), 'utf8')
+const serverSource = readFileSync(new URL('../server/activaciones/rutas.js', import.meta.url), 'utf8')
 
 const seccionesDetalle = componentSource.match(/const seccionesDetalleConfig = \[([\s\S]*?)\n\]/)?.[1] ?? ''
-const editableFields = serverSource.match(/const ACTIVATION_EDITABLE_FIELDS = new Set\(\[([\s\S]*?)\]\)/)?.[1] ?? ''
 
 test('el Excel agrega Créditos y Remesas tras las columnas de error', () => {
   const headers = COLUMNAS_EXCEL.map(([header]) => header)
@@ -23,8 +23,8 @@ test('el detalle muestra creditos y remesas de forma explícita y sin duplicados
 })
 
 test('PATCH permite editar creditos y remesas como booleanos con elegibilidad', () => {
-  assert.match(editableFields, /['"]creditos['"]/)
-  assert.match(editableFields, /['"]remesas['"]/)
+  assert.ok(ACTIVATION_EDITABLE_FIELDS.has('creditos'))
+  assert.ok(ACTIVATION_EDITABLE_FIELDS.has('remesas'))
   assert.match(serverSource, /'creditos', 'remesas'/)
   assert.match(serverSource, /isCreditosEligible/)
   assert.match(serverSource, /isRemesasEligible/)

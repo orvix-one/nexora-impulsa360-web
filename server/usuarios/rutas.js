@@ -1,5 +1,4 @@
 // @ts-check
-// User routes: the scoped portal list and the admin lifecycle (create, edit, roles, status, password, delete).
 import { isStrongPassword } from '../platform/http/validation.js'
 import { sanitizeLogDetails } from '../platform/http/logs.js'
 import { isValidEmail, normalizeEmail, normalizeNullableText, normalizeText } from '../../shared/text.js'
@@ -19,19 +18,7 @@ import {
 } from './datos.js'
 import { conMarcaDeAcceso, equiposActivosONull, ESTADOS_PERMITIDOS, resolverRoles, ROLES_PERMITIDOS } from './reglas.js'
 
-/**
- * @typedef {object} DependenciasUsuarios
- * @property {import('../platform/supabase.js').Db} adminSupabase
- * @property {typeof import('../platform/http/errors.js').jsonError} jsonError
- * @property {import('express').RequestHandler} [requireAdminReauthentication]
- * @property {() => Promise<any>} [cargarOpcionesOrganizacion]
- */
-
-/**
- * Mount after the portal scope middleware.
- * @param {import('express').Express} app
- * @param {DependenciasUsuarios} deps
- */
+/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
 export function registrarRutasPortalUsuarios(app, { adminSupabase, jsonError }) {
   app.get('/portal/users', async (req, res) => {
     const soloActivadores = req.alcance.tipo === 'banco'
@@ -59,11 +46,7 @@ export function registrarRutasPortalUsuarios(app, { adminSupabase, jsonError }) 
   })
 }
 
-/**
- * Mount after the admin guards.
- * @param {import('express').Express} app
- * @param {Required<DependenciasUsuarios>} deps
- */
+/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
 export function registrarRutasUsuarios(app, { adminSupabase, jsonError, requireAdminReauthentication, cargarOpcionesOrganizacion }) {
   app.get(
     '/admin/users',

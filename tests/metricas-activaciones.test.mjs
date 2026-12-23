@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cargarActivacionesMetricas, ejecutarConConcurrencia } from '../server/metricasActivaciones.js'
+import { cargarActivacionesMetricas, ejecutarConConcurrencia } from '../server/metricas/activaciones.js'
 import { ACT, IDS, seedTables, TOKENS, startPortal } from './helpers/portalApp.mjs'
 
 async function conPortal(fn, { tables, appOptions } = {}) {

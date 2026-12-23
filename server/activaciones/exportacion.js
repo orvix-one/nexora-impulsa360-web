@@ -1,6 +1,6 @@
-import { aplicarAlcance } from './alcance.js'
-import { aplicarFiltrosActivaciones } from './activacionesFiltros.js'
-import { PLAZA_DEL_MUNICIPIO, conPlaza } from './activacionesListado.js'
+import { aplicarAlcance } from '../alcance.js'
+import { aplicarFiltrosActivaciones } from './filtros.js'
+import { PLAZA_DEL_MUNICIPIO, conPlaza } from './listado.js'
 
 const PAGE_SIZE = 1000
 
