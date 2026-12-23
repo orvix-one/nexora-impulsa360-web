@@ -1,5 +1,6 @@
 // @ts-check
 import { containsNormalized } from '../../shared/text.js'
+import { esRol } from './usuarios.js'
 
 export const ESTADOS_VIAJE = [
   { value: 'en_curso', label: 'En curso' },
@@ -29,7 +30,7 @@ export function filtrarViajes(viajes, { estado = '', texto = '' }) {
  */
 export function activadoresElegibles(usuarios) {
   return usuarios
-    .filter((u) => (u.estado ?? 'activo') === 'activo' && (Array.isArray(u.roles) ? u.roles : [u.rol]).includes('activador'))
+    .filter((u) => (u.estado ?? 'activo') === 'activo' && esRol(u, 'activador'))
     .map((u) => ({ id: u.usuario_id, nombre: u.nombre || u.email || 'Sin nombre', detalle: u.plaza_nombre ?? '' }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }

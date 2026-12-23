@@ -43,14 +43,13 @@ export function aplicarAlcance(query, alcance) {
 /**
  * Integrantes = who currently belongs to a team the leader leads, plus whoever has them as lider_id.
  * @param {import('./platform/supabase.js').Db} db
- * @param {{ usuario_id: string, isAdmin: boolean, roles?: string[], rol?: string }} user
+ * @param {{ usuario_id: string, isAdmin: boolean, roles: string[] }} user
  * @returns {Promise<{ alcance: Alcance | null, error: unknown }>} `alcance: null` means no access.
  */
 export async function resolverAlcance(db, user) {
-  const roles = user.roles ?? [user.rol]
   if (user.isAdmin) return { alcance: { tipo: 'global' }, error: null }
-  if (roles.includes('banco')) return { alcance: { tipo: 'banco' }, error: null }
-  if (!roles.includes('lider')) return { alcance: null, error: null }
+  if (user.roles.includes('banco')) return { alcance: { tipo: 'banco' }, error: null }
+  if (!user.roles.includes('lider')) return { alcance: null, error: null }
 
   const [porLider, equipos] = await Promise.all([
     db.from('activadores').select('usuario_id').eq('lider_id', user.usuario_id),

@@ -63,7 +63,7 @@ export async function adjuntarRoles(db, users) {
   if (error) throw error
   return users.map((user) => {
     const roles = (data ?? []).filter((row) => row.usuario_id === user.usuario_id).map((row) => row.rol)
-    return { ...user, roles: roles.length ? roles : [user.rol] }
+    return { ...user, roles }
   })
 }
 

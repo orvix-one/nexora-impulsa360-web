@@ -24,27 +24,16 @@ export function etiqueta(valor) {
   return valor ? valor.charAt(0).toUpperCase() + valor.slice(1) : 'Sin asignar'
 }
 
-/** @param {unknown} value */
-function normalizarRol(value) {
-  return (
-    String(value ?? '')
-      .trim()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase() || 'activador'
-  )
-}
-
 /**
- * @param {{ roles?: string[], rol?: string } | null | undefined} usuario
+ * @param {{ roles?: string[] } | null | undefined} usuario
  * @returns {string[]}
  */
 export function rolesUsuario(usuario) {
-  return Array.isArray(usuario?.roles) ? [...usuario.roles] : [normalizarRol(usuario?.rol)]
+  return [...(usuario?.roles ?? [])]
 }
 
 /**
- * @param {{ roles?: string[], rol?: string } | null | undefined} usuario
+ * @param {{ roles?: string[] } | null | undefined} usuario
  * @param {string} rol
  */
 export function esRol(usuario, rol) {

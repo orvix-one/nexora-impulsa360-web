@@ -4,6 +4,7 @@ import { apiRequest } from '../lib/api'
 import { notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation } from '../lib/feedback'
 import { deduplicarPlazasCatalogo } from '../lib/plazas'
 import { contarRegistros } from '../../shared/text.js'
+import { esRol } from '../lib/usuarios'
 
 const catalogo = ref({ equipos: [], plazas: [], facturadores: [] })
 const usuarios = ref([])
@@ -14,15 +15,13 @@ const editandoId = ref(null)
 const edicion = ref({})
 const detalle = ref(null)
 
-const lideres = computed(() => usuarios.value.filter((u) => rolesUsuario(u).includes('lider') && u.estado === 'activo'))
+const lideres = computed(() => usuarios.value.filter((u) => esRol(u, 'lider') && u.estado === 'activo'))
 const plazasCatalogo = computed(() => deduplicarPlazasCatalogo(catalogo.value.plazas))
 const usuariosPorId = computed(() => Object.fromEntries(usuarios.value.map((u) => [u.usuario_id, u])))
 const plazasPorId = computed(() => Object.fromEntries(plazasCatalogo.value.map((p) => [p.id, p])))
 const facturadoresPorId = computed(() => Object.fromEntries((catalogo.value.facturadores ?? []).map((f) => [f.id, f])))
 
 function errorMessage(error) { return error instanceof Error ? error.message : 'Error inesperado.' }
-function normalizarRol(value) { return String(value ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() }
-function rolesUsuario(usuario) { return Array.isArray(usuario?.roles) ? usuario.roles.map(normalizarRol) : [normalizarRol(usuario?.rol)] }
 function liderNombre(id) { return id ? (usuariosPorId.value[id]?.nombre ?? 'Lider no disponible') : 'Sin lider' }
 function facturadorNombre(id) { return id ? (facturadoresPorId.value[id]?.nombre ?? 'Facturador no disponible') : 'Sin facturador' }
 function numeroEquipoValido(value) { return Number.isSafeInteger(Number(value)) && Number(value) > 0 }

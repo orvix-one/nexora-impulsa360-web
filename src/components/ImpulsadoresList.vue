@@ -6,6 +6,7 @@ import { notifyError, notifyInfo, notifySuccess } from '../lib/feedback'
 import { deduplicarPlazas, mismaPlaza, nombreLegiblePlaza } from '../lib/plazas'
 import { neutralizeExportRow } from '../lib/exportSafety'
 import { logClientError } from '../lib/logging'
+import { esRol } from '../lib/usuarios'
 
 const impulsadores = ref([])
 const loading = ref(true)
@@ -39,7 +40,7 @@ const impulsadoresFiltrados = computed(() => {
     const coincideFacturador = !filtroFacturador.value || impulsador.facturador_id === filtroFacturador.value
     const coincideEstado = !filtroEstado.value || (impulsador.estado || 'activo') === filtroEstado.value
 
-    return (impulsador.rol ?? 'activador') === 'activador' && coincideNombre && coincideEmail && coincidePlaza && coincideEquipo && coincideLider && coincideFacturador && coincideEstado
+    return esRol(impulsador, 'activador') && coincideNombre && coincideEmail && coincidePlaza && coincideEquipo && coincideLider && coincideFacturador && coincideEstado
   })
 })
 

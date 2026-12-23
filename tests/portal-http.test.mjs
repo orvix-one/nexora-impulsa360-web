@@ -64,6 +64,41 @@ test('administrador por activador_roles: accede a /admin y ve todo el alcance au
   }, tables)
 })
 
+test('roles: el acceso sale de activador_roles, no del rol principal', () => {
+  const tables = seedTables()
+  tables.activador_roles.push({ usuario_id: IDS.activador, rol: 'lider' })
+  tables.activadores.find((p) => p.usuario_id === IDS.ajeno).lider_id = IDS.activador
+  tables.activador_roles = tables.activador_roles.filter((r) => r.usuario_id !== IDS.liderAjeno)
+  tables.activador_roles.push({ usuario_id: IDS.liderAjeno, rol: 'activador' })
+  return conPortal(async ({ get }) => {
+    const { profile } = await (await get('/portal/me', TOKENS.activador)).json()
+    assert.equal(profile.rol, 'activador')
+    assert.deepEqual(profile.roles, ['activador', 'lider'])
+    const { users } = await (await get('/portal/users', TOKENS.activador)).json()
+    assert.ok(users.some((u) => u.usuario_id === IDS.ajeno))
+    assert.ok(!users.some((u) => [IDS.lider, IDS.admin, IDS.banco].includes(u.usuario_id)))
+  }, tables)
+})
+
+test('roles: un rol principal de portal sin su fila en activador_roles no da acceso', () => {
+  const tables = seedTables()
+  tables.activador_roles = tables.activador_roles.filter((r) => r.usuario_id !== IDS.lider)
+  tables.activador_roles.push({ usuario_id: IDS.lider, rol: 'activador' })
+  return conPortal(async ({ get }) => {
+    assert.equal((await get('/portal/plazas', TOKENS.lider)).status, 401)
+  }, tables)
+})
+
+test('banco: en usuarios ve a quien tiene rol activador aunque su rol principal sea otro', () => {
+  const tables = seedTables()
+  tables.activador_roles.push({ usuario_id: IDS.liderAjeno, rol: 'activador' })
+  return conPortal(async ({ get }) => {
+    const { users } = await (await get('/portal/users', TOKENS.banco)).json()
+    assert.deepEqual(users.map((u) => u.usuario_id).sort(), [IDS.activador, IDS.ajeno, IDS.liderAjeno].sort())
+    assert.ok(users.every((u) => !('activador_roles' in u)))
+  }, tables)
+})
+
 test('GET /portal/activations/export-rows: cuenta filas segun alcance y filtros', () =>
   conPortal(async ({ get }) => {
     const contar = async (query, token) => {

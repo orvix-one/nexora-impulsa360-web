@@ -1,7 +1,7 @@
 // @ts-check
 // Resolves the portal user (profile + roles) from a Supabase access token.
 
-const PORTAL_PRIMARY_ROLES = ['lider', 'banco']
+const PORTAL_ROLES = ['administrador', 'lider', 'banco']
 const PROFILE_COLUMNS =
   'usuario_id,auth_user_id,nombre,email,rol,estado,lider_id,activador_roles(rol)'
 
@@ -11,10 +11,10 @@ const PROFILE_COLUMNS =
  * @property {string} auth_user_id
  * @property {string} nombre
  * @property {string} email
- * @property {string} rol Primary role.
+ * @property {string} rol Primary role, kept only for display and for installed app builds.
  * @property {string} estado
  * @property {string | null} lider_id
- * @property {string[]} roles Primary role plus every row in `activador_roles`.
+ * @property {string[]} roles Every row in `activador_roles`, the only source of roles.
  * @property {boolean} isAdmin True when `roles` includes `administrador`.
  */
 
@@ -26,9 +26,9 @@ export function buildPortalUser(profile) {
   if (!profile || profile.estado !== 'activo') return null
 
   const { activador_roles: roleRows, ...rest } = profile
-  const roles = [...new Set([rest.rol, ...(roleRows ?? []).map((row) => row.rol)].filter(Boolean))]
+  const roles = [...new Set((roleRows ?? []).map((row) => row.rol).filter(Boolean))]
+  if (!roles.some((rol) => PORTAL_ROLES.includes(rol))) return null
   const isAdmin = roles.includes('administrador')
-  if (!isAdmin && !PORTAL_PRIMARY_ROLES.includes(rest.rol)) return null
 
   return { ...rest, roles, isAdmin }
 }

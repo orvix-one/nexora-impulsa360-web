@@ -19,7 +19,7 @@ const users = [
     nombre: 'Persona de prueba',
     lider_id: actual,
     lider_nombre: 'Líder actual',
-    rol: 'activador',
+    roles: ['activador'],
   },
 ]
 const rows = Array.from({ length: 5 }, (_, i) => ({
@@ -134,7 +134,7 @@ test('no agrega registros desde el catálogo; conserva alcance global y UUID con
       nombre: 'Persona de prueba',
       lider_id: anterior,
       lider_nombre: 'Otra líder',
-      rol: 'activador',
+      roles: ['activador'],
     },
   ]
   const leader = montar(rows, catalog)
@@ -166,17 +166,16 @@ test('ranking general incluye todo el catálogo sin excluir inhabilitados, dedup
       usuario_id: multirrol,
       nombre: 'Berta',
       estado: 'activo',
-      rol: 'lider',
       roles: ['lider', 'activador'],
     },
     { ...users[0], usuario_id: otro, nombre: 'Inactivo', estado: 'inactivo' },
-    { ...users[0], usuario_id: 'solo-lider', nombre: 'Líder', estado: 'activo', rol: 'lider' },
+    { ...users[0], usuario_id: 'solo-lider', nombre: 'Líder', estado: 'activo', roles: ['lider'] },
     {
       ...users[0],
       usuario_id: 'solo-admin',
       nombre: 'Admin',
       estado: 'activo',
-      rol: 'administrador',
+      roles: ['administrador'],
     },
   ]
   const vm = montar(rows, catalog)
@@ -247,7 +246,7 @@ test('equipo combina integrantes autorizados con 0, 1 y varias activaciones sin 
     { ...users[0], usuario_id: otro, equipo_id: equipo, nombre: 'Berta' },
     { ...users[0], usuario_id: cero, equipo_id: equipo, nombre: 'Ana' },
     { ...users[0], usuario_id: 'fuera', equipo_id: otroEquipo, nombre: 'Fuera' },
-    { ...users[0], usuario_id: 'no-activador', equipo_id: equipo, rol: 'lider' },
+    { ...users[0], usuario_id: 'no-activador', equipo_id: equipo, roles: ['lider'] },
   ]
   const records = [
     ...rows.slice(0, 3).map((r) => ({ ...r, equipo_id_registro: equipo })),

@@ -20,7 +20,7 @@ export function resolverRoles(body, previousRoles = [], previousRol = null) {
     throw new Error('roles debe contener al menos un rol valido.')
   }
   const roles = explicitRoles ? [...new Set(body.roles)] : [...new Set([
-    ...(previousRoles.length ? previousRoles : previousRol ? [previousRol] : [])
+    ...previousRoles
       .filter((rol) => !requestedRol || requestedRol === previousRol || rol !== previousRol),
     ...(requestedRol ? [requestedRol] : []),
   ])]

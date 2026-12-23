@@ -78,7 +78,10 @@ class Query {
   }
 
   eq(column, value) {
-    this.predicates.push((row) => row[column] === value)
+    const [table, embeddedColumn] = column.split('.')
+    this.predicates.push(embeddedColumn
+      ? (row) => (this.db.tables[table] ?? []).some((child) => child.usuario_id === row.usuario_id && child[embeddedColumn] === value)
+      : (row) => row[column] === value)
     return this
   }
   neq(column, value) {
@@ -176,7 +179,7 @@ class Query {
         ...(todas ? row : {}),
         ...Object.fromEntries(keys.filter((key) => key !== '*').map((key) => {
           const alias = key.match(/^(\w+):\w+\(/)
-          return alias ? [alias[1], row[alias[1]] ?? null] : [key.replace(/\(.*$/, ''), this.readColumn(row, key)]
+          return alias ? [alias[1], row[alias[1]] ?? null] : [key.replace(/(!inner)?\(.*$/, ''), this.readColumn(row, key)]
         })),
       }))
     }
@@ -185,7 +188,7 @@ class Query {
   }
 
   readColumn(row, key) {
-    const embedded = key.match(/^(\w+)\((.+)\)$/)
+    const embedded = key.match(/^(\w+)(?:!inner)?\((.+)\)$/)
     if (!embedded) return row[key]
     const [, table, columns] = embedded
     return (this.db.tables[table] ?? [])

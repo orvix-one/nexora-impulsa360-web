@@ -36,17 +36,11 @@ export const TIPOS_FUNCIONALES = [
 
 /** @param {Usuario | undefined} usuario */
 export function rolesCatalogo(usuario) {
-  if (Array.isArray(usuario?.roles))
-    return usuario.roles.map((rol) =>
-      String(rol ?? '')
-        .trim()
-        .toLowerCase(),
-    )
-  return [
-    String(usuario?.rol ?? '')
+  return (usuario?.roles ?? []).map((rol) =>
+    String(rol ?? '')
       .trim()
       .toLowerCase(),
-  ]
+  )
 }
 
 /** @param {{ activaciones: Activacion[], usuarios: Usuario[], municipios?: import('./tipos.js').Municipio[] }} datos @returns {Contexto} */

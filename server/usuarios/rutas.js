@@ -34,12 +34,16 @@ import { conMarcaDeAcceso, equiposActivosONull, ESTADOS_PERMITIDOS, resolverRole
  */
 export function registrarRutasPortalUsuarios(app, { adminSupabase, jsonError }) {
   app.get('/portal/users', async (req, res) => {
-    let query = adminSupabase.from('activadores').select(COLUMNAS_USUARIO_PORTAL).order('nombre')
+    const soloActivadores = req.alcance.tipo === 'banco'
+    let query = adminSupabase.from('activadores')
+      .select(soloActivadores ? `${COLUMNAS_USUARIO_PORTAL},activador_roles!inner(rol)` : COLUMNAS_USUARIO_PORTAL)
+      .order('nombre')
     if (req.alcance.tipo === 'lider') query = query.in('usuario_id', req.alcance.userIds)
-    if (req.alcance.tipo === 'banco') query = query.eq('rol', 'activador')
+    if (soloActivadores) query = query.eq('activador_roles.rol', 'activador')
     const { data, error } = await query
     if (error) { jsonError(res, 500, 'No se pudo obtener usuarios.', error.message); return }
-    const users = data ?? []
+    // The embedded role rows only filter the bank's list; they are not part of the response.
+    const users = (/** @type {any[]} */ (data ?? [])).map(({ activador_roles: _filtro, ...user }) => user)
     const leaderIds = [...new Set(users.map((item) => item.lider_id).filter(Boolean))]
     let leaderNames = new Map()
     if (leaderIds.length) {
@@ -433,7 +437,7 @@ export function registrarRutasUsuarios(app, { adminSupabase, jsonError, requireA
         }
       }
 
-      const shouldSyncLeaderTeams = esLider || (previousRoles.length ? previousRoles.includes('lider') : previousRow.rol === 'lider')
+      const shouldSyncLeaderTeams = esLider || previousRoles.includes('lider')
       if (shouldSyncLeaderTeams) {
         const options = await cargarOpcionesOrganizacion()
         const effectiveTeamIds = esLider ? requestedTeamIds : []
@@ -444,9 +448,7 @@ export function registrarRutasUsuarios(app, { adminSupabase, jsonError, requireA
         }
       }
 
-      const hadFacturadorRole = previousRoles.length
-        ? previousRoles.includes('facturador')
-        : previousRow.rol === 'facturador'
+      const hadFacturadorRole = previousRoles.includes('facturador')
       const shouldSyncBillerTeams = esFacturador || hadFacturadorRole
       if (shouldSyncBillerTeams) {
         const options = await cargarOpcionesOrganizacion()
@@ -572,7 +574,7 @@ export function registrarRutasUsuarios(app, { adminSupabase, jsonError, requireA
         return
       }
 
-      const hadActivadorRole = previousRoles.length ? previousRoles.includes('activador') : previousRow.rol === 'activador'
+      const hadActivadorRole = previousRoles.includes('activador')
       if (esActivador ? memberTeamIds : hadActivadorRole) {
         try {
           await sincronizarEquiposActivador(adminSupabase, userId, esActivador && teamId ? memberTeamIds : [])
