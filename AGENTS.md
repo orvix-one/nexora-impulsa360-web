@@ -25,13 +25,8 @@
 
 ## Conventions
 
-- Comments:
-  - Default to zero.
-  - Write one only to explain a non-obvious constraint, decision, invariant or workaround, in one concise sentence.
-  - Never narrate what the code does, restate identifiers or summarize changes.
-  - Prefer clear names and small functions.
-  - Non-obvious files may start with a short, stable abstract.
-- Touching a file? Follow "Progressive cleanup" in `ARCHITECTURE.md` (`// @ts-check` + JSDoc, logic out of `.vue`, format only what you rewrite).
+- No prose comments, including file headers. Only exception: a constraint that someone could break by simplifying the code, in one concise sentence. JSDoc is for types only, without descriptions. Existing comments are not a precedent. `.claude/hooks/check-comments.mjs` checks the diff when an agent finishes its turn.
+- Touching a file? Follow "Progressive cleanup" in `ARCHITECTURE.md` (`// @ts-check` + JSDoc types, logic out of `.vue`, format only what you rewrite).
 - Flag every workaround you add or find, especially fundamental or high-debt ones: what it is, why it exists and the proper fix.
 - Be concise in replies, docs, commit messages and PR text: lead with the result, skip narration.
 

@@ -28,7 +28,7 @@ import {
 import { PLAZA_DEL_MUNICIPIO, SELECT_LISTADO_ACTIVACIONES, conPlazaSinMunicipio, parsearPagina } from './listado.js'
 import { ACTIVATION_EDITABLE_FIELDS, ALLOWED_STORE_SIZES } from './reglas.js'
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasPortalActivaciones(app, { adminSupabase, jsonError, fotoStorage, activacionesBucket, evidenceSecret }) {
   app.get('/portal/activations/page', async (req, res) => {
     const filtros = await resolverMunicipiosDePlaza(adminSupabase, normalizarFiltros(req.query))
@@ -84,7 +84,7 @@ export function registrarRutasPortalActivaciones(app, { adminSupabase, jsonError
   })
 }
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasActivaciones(app, { adminSupabase, jsonError, fotoStorage, activacionesBucket, requireAdminReauthentication }) {
   app.put(
     '/admin/activaciones/:activacionId/fotos/:tipo',

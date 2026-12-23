@@ -3,7 +3,7 @@ import { foldText, normalizeNullableText, normalizeText } from '../../shared/tex
 import { cargarMunicipios } from '../viajes.js'
 import { registrarRutasPlazaMunicipios } from './plazaMunicipios.js'
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasPortalTerritorio(app, { adminSupabase, jsonError }) {
   app.get('/portal/plazas', async (_req, res) => {
     const { data, error } = await adminSupabase.from('plazas').select('id,nombre').eq('activa', true).order('nombre')
@@ -17,7 +17,7 @@ export function registrarRutasPortalTerritorio(app, { adminSupabase, jsonError }
   })
 }
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasTerritorio(app, { adminSupabase, jsonError, requireAdminReauthentication }) {
   registrarRutasPlazaMunicipios(app, { adminSupabase, jsonError, requireAdminReauthentication })
 

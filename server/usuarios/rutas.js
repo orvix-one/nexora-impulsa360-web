@@ -18,7 +18,7 @@ import {
 } from './datos.js'
 import { conMarcaDeAcceso, equiposActivosONull, ESTADOS_PERMITIDOS, resolverRoles, ROLES_PERMITIDOS } from './reglas.js'
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasPortalUsuarios(app, { adminSupabase, jsonError }) {
   app.get('/portal/users', async (req, res) => {
     const soloActivadores = req.alcance.tipo === 'banco'
@@ -46,7 +46,7 @@ export function registrarRutasPortalUsuarios(app, { adminSupabase, jsonError }) 
   })
 }
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasUsuarios(app, { adminSupabase, jsonError, requireAdminReauthentication, cargarOpcionesOrganizacion }) {
   app.get(
     '/admin/users',

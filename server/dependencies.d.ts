@@ -4,7 +4,7 @@ import type { cargarOpcionesOrganizacion } from './organizacion/datos.js'
 import type { jsonError } from './platform/http/errors.js'
 import type { Db } from './platform/supabase.js'
 
-export interface Dependencias {
+export interface Dependencies {
   adminSupabase: Db
   jsonError: typeof jsonError
   requireAdminReauthentication: RequestHandler

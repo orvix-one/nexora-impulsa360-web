@@ -4,7 +4,7 @@ import { cargarOpcionesOrganizacion } from './datos.js'
 
 const NOMBRE_EQUIPO_INTERNO = 'Equipo administrativo'
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasOrganizacion(app, { adminSupabase, jsonError, requireAdminReauthentication }) {
   app.get(
     '/admin/organization-options',

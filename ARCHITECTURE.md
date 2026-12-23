@@ -31,7 +31,7 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 ## Naming
 
 - Domain in Spanish: the terms of `supabase/MODELO.md` and the DB (`activacion`, `plaza`, `alcance`, `registrarRutasEventos`), so code, schema and business use the same words.
-- Infrastructure in English: `server/platform/` and generic helpers (`createGuards`, `sign`, `noCache`), which sit next to English APIs (Express, Supabase) and know no domain.
+- Everything else in English: `server/platform/`, generic helpers, shared wiring types, and development tooling with its tests (`.claude/hooks/`). If it could be reused in another project unchanged, it is not domain.
 - UI copy in Spanish; code comments, commits and technical docs in English.
 - Rename only when creating a module or rewriting most of one, never for language alone.
 
@@ -39,7 +39,7 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 
 Clean up as you go; never in a sweep. Do not reformat lines you did not change.
 
-- **Touch a file:** add `// @ts-check` on line 1 to `.js` files in `src/lib` and `server` and keep `npm run typecheck` green. DB row types come from `supabase/database.types.ts` (`npm run gen:types`). Add JSDoc (`@param`, `@returns`, shared `@typedef`) to the exported functions you change. Use `@ts-expect-error <reason>`, never `@ts-ignore`. If the file is too noisy, skip it and say so in the PR.
+- **Touch a file:** add `// @ts-check` on line 1 to `.js` files in `src/lib` and `server` and keep `npm run typecheck` green. DB row types come from `supabase/database.types.ts` (`npm run gen:types`). Type the exported functions you change with JSDoc (`@param`, `@returns`, shared `@typedef`). Use `@ts-expect-error <reason>`, never `@ts-ignore`. If the file is too noisy, skip it and say so in the PR.
 - **Refactor a file:** move logic out of `.vue` into a pure `src/lib/<feature>/*.js`; the SFC only wires state to components. Tests import those modules, never SFC source text.
 - **Rewrite most of a file:** run `npx prettier --write <file>`. Templates: one element per line, components under ~200 lines, UI that repeats (cards, columns, filters) driven by a config array instead of repeated markup.
 - Reference example: `src/lib/metrics/` and `src/components/metrics/` (config in `filtros.js`, `tarjetas.js`, `ranking.js`).

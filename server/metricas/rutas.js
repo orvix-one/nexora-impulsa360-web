@@ -4,7 +4,7 @@ import { aplicarAlcance } from '../alcance.js'
 import { cargarActivacionesMetricas } from './activaciones.js'
 import { cargarEventosMetricas } from './eventos.js'
 
-/** @param {import('express').Express} app @param {import('../dependencias.js').Dependencias} deps */
+/** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasMetricas(app, { adminSupabase, jsonError, metricsPageSize }) {
   app.get('/portal/metrics/activations', async (req, res) => {
     const construirConsulta = (select, options) => {
