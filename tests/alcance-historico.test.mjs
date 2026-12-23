@@ -176,7 +176,7 @@ test('validacion: la exportacion devuelve exactamente el conjunto autorizado del
 })
 
 const fuente = (archivo) => readFileSync(new URL(`../server/${archivo}`, import.meta.url), 'utf8')
-const serverSource = ['activaciones/rutas.js', 'metricas/rutas.js'].map(fuente).join('\n')
+const serverSource = ['activaciones/routes.js', 'metricas/routes.js'].map(fuente).join('\n')
 
 function manejador(desde) {
   const inicio = serverSource.indexOf(desde)
@@ -213,7 +213,7 @@ test('el helper de alcance deriva el equipo actual y el lider autenticado, sin e
 })
 
 test('el detalle de una activacion enriquece la fila con el correo del activador', () => {
-  const funcion = fuente('activaciones/datos.js')
+  const funcion = fuente('activaciones/data.js')
   assert.match(funcion, /from\('activadores'\)\.select\('usuario_id,email'\)/)
   assert.match(funcion, /usuario_email/)
   assert.doesNotMatch(funcion, /\.eq\('estado'/, 'los correos no dependen del estado del perfil')

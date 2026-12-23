@@ -40,7 +40,7 @@ function importBoundaries() {
     restrict(['server/platform/*/**/*.js'], [{ regex: '^\\.\\./\\.\\./', message: platform }]),
     {
       ...restrict(['server/*/**/*.js'], [
-        { regex: '^(?!\\./datos\\.js$).*datos\\.js$', message: "A module's data access is private: depend on it through injected functions." },
+        { regex: '^(?!\\./data\\.js$).*/data\\.js$', message: "A module's data access is private: depend on it through injected functions." },
       ]),
       ignores: ['server/platform/**'],
     },

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cambiarAcceso, enriquecerConOrganizacion, REFERENCIAS_HISTORIAL, tieneHistorial } from '../server/usuarios/datos.js'
+import { cambiarAcceso, enriquecerConOrganizacion, REFERENCIAS_HISTORIAL, tieneHistorial } from '../server/usuarios/data.js'
 
 /** @param {Record<string, number>} conteos `tabla.columna` → filas */
 function dbConConteos(conteos, error = null) {

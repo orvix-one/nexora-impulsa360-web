@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { COLUMNAS_EXCEL } from '../src/lib/reportes/excel.js'
-import { ACTIVATION_EDITABLE_FIELDS } from '../server/activaciones/reglas.js'
+import { ACTIVATION_EDITABLE_FIELDS } from '../server/activaciones/rules.js'
 
 const componentSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
-const serverSource = readFileSync(new URL('../server/activaciones/rutas.js', import.meta.url), 'utf8')
+const serverSource = readFileSync(new URL('../server/activaciones/routes.js', import.meta.url), 'utf8')
 
 const seccionesDetalle = componentSource.match(/const seccionesDetalleConfig = \[([\s\S]*?)\n\]/)?.[1] ?? ''
 

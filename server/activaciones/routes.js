@@ -15,7 +15,7 @@ import {
   validateActivationClassification,
   validateActivationTextLengths,
 } from '../../shared/activationEditing.js'
-import { attachActivationCreatorEmail } from './datos.js'
+import { attachActivationCreatorEmail } from './data.js'
 import { fetchActivaciones } from './exportacion.js'
 import { aplicarFiltrosActivaciones, normalizarFiltros, resolverMunicipiosDePlaza } from './filtros.js'
 import {
@@ -26,7 +26,7 @@ import {
   parseActivationPhotoBody,
 } from './fotos.js'
 import { PLAZA_DEL_MUNICIPIO, SELECT_LISTADO_ACTIVACIONES, conPlazaSinMunicipio, parsearPagina } from './listado.js'
-import { ACTIVATION_EDITABLE_FIELDS, ALLOWED_STORE_SIZES } from './reglas.js'
+import { ACTIVATION_EDITABLE_FIELDS, ALLOWED_STORE_SIZES } from './rules.js'
 
 /** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasPortalActivaciones(app, { adminSupabase, jsonError, fotoStorage, activacionesBucket, evidenceSecret }) {

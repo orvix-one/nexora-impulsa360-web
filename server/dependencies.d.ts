@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express'
 import type { createFotoStorage } from './fotoStorage.js'
-import type { cargarOpcionesOrganizacion } from './organizacion/datos.js'
+import type { cargarOpcionesOrganizacion } from './organizacion/data.js'
 import type { jsonError } from './platform/http/errors.js'
 import type { Db } from './platform/supabase.js'
 

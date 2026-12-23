@@ -15,8 +15,8 @@ import {
   sincronizarEquiposLider,
   sincronizarRoles,
   tieneHistorial,
-} from './datos.js'
-import { conMarcaDeAcceso, equiposActivosONull, ESTADOS_PERMITIDOS, resolverRoles, ROLES_PERMITIDOS } from './reglas.js'
+} from './data.js'
+import { conMarcaDeAcceso, equiposActivosONull, ESTADOS_PERMITIDOS, resolverRoles, ROLES_PERMITIDOS } from './rules.js'
 
 /** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasPortalUsuarios(app, { adminSupabase, jsonError }) {

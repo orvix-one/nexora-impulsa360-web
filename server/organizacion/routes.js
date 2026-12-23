@@ -1,6 +1,6 @@
 // @ts-check
 import { normalizeNullableText, normalizeText } from '../../shared/text.js'
-import { cargarOpcionesOrganizacion } from './datos.js'
+import { cargarOpcionesOrganizacion } from './data.js'
 
 const NOMBRE_EQUIPO_INTERNO = 'Equipo administrativo'
 
