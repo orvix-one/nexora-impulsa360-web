@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cambiarAcceso, REFERENCIAS_HISTORIAL, tieneHistorial } from '../server/usuarios.js'
+import { cambiarAcceso, enriquecerConOrganizacion, REFERENCIAS_HISTORIAL, tieneHistorial } from '../server/usuarios/datos.js'
 
 /** @param {Record<string, number>} conteos `tabla.columna` → filas */
 function dbConConteos(conteos, error = null) {
@@ -39,4 +39,15 @@ test('inhabilitar bloquea el acceso indefinidamente y activar lo levanta', async
 test('un error de Auth se propaga', async () => {
   const db = { auth: { admin: { updateUserById: async () => ({ error: { message: 'x' } }) } } }
   await assert.rejects(cambiarAcceso(db, 'a1', false), /bloquear/)
+})
+
+test('si falla una consulta de la organizacion el listado falla en lugar de mostrar usuarios sin equipo', async () => {
+  const consulta = (resultado) => {
+    const cadena = new Proxy({}, {
+      get: (_, prop) => (prop === 'then' ? (ok) => ok(resultado) : () => cadena),
+    })
+    return cadena
+  }
+  const db = { from: (tabla) => consulta(tabla === 'equipos' ? { data: null, error: { message: 'boom' } } : { data: [], error: null }) }
+  await assert.rejects(enriquecerConOrganizacion(db, [{ usuario_id: 'u1', equipo_id: 'e1' }]), { message: 'boom' })
 })

@@ -8,6 +8,11 @@ export function normalizeText(value) {
 }
 
 /** @param {unknown} value */
+export function normalizeNullableText(value) {
+  return normalizeText(value) || null
+}
+
+/** @param {unknown} value */
 export function normalizeEmail(value) {
   return normalizeText(value).toLowerCase()
 }
@@ -17,8 +22,11 @@ export function isValidEmail(value) {
   return EMAIL_REGEX.test(normalizeEmail(value))
 }
 
-/** @param {unknown} value */
-function sinTildes(value) {
+/**
+ * Lowercase without accents, for case- and accent-insensitive comparison.
+ * @param {unknown} value
+ */
+export function foldText(value) {
   return normalizeText(value).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
@@ -28,12 +36,12 @@ function sinTildes(value) {
  * @param {unknown} query
  */
 export function containsNormalized(value, query) {
-  const normalizedQuery = sinTildes(query)
+  const normalizedQuery = foldText(query)
   if (!normalizedQuery) {
     return true
   }
 
-  return sinTildes(value).includes(normalizedQuery)
+  return foldText(value).includes(normalizedQuery)
 }
 
 /** @param {number} total */
