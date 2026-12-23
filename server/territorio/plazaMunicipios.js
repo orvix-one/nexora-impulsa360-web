@@ -1,3 +1,4 @@
+// @ts-check
 // Admin API for the client's plazas over real geography: a plaza groups a department's municipios until one of them is promoted to its own plaza.
 
 /** @param {unknown} valor */

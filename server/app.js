@@ -21,14 +21,15 @@ import { aplicarFiltrosActivaciones, normalizarFiltros, resolverMunicipiosDePlaz
 import { PLAZA_DEL_MUNICIPIO, SELECT_LISTADO_ACTIVACIONES, conPlazaSinMunicipio, parsearPagina } from './activacionesListado.js'
 import { cargarActivacionesMetricas } from './metricasActivaciones.js'
 import { cargarEventosMetricas } from './metricasEventos.js'
-import { cargarMunicipios, registrarRutasViajes } from './viajes.js'
+import { registrarRutasViajes } from './viajes.js'
 import { registrarRutasLugares } from './lugares.js'
 import { registrarRutasEventos } from './eventos.js'
-import { registrarRutasPlazaMunicipios } from './plazaMunicipios.js'
 import { registrarRutasPortalUsuarios, registrarRutasUsuarios } from './usuarios/rutas.js'
 import { cargarOpcionesOrganizacion } from './organizacion/datos.js'
+import { registrarRutasOrganizacion } from './organizacion/rutas.js'
+import { registrarRutasPortalTerritorio, registrarRutasTerritorio } from './territorio/rutas.js'
 import { APP_BUILD_MINIMO, URL_TIENDA_APP } from './versionApp.js'
-import { foldText, isValidEmail, normalizeEmail, normalizeNullableText, normalizeText } from '../shared/text.js'
+import { isValidEmail, normalizeEmail, normalizeNullableText, normalizeText } from '../shared/text.js'
 import { esUuid } from '../shared/uuid.js'
 import {
   activationClassificationUpdate,
@@ -144,8 +145,6 @@ const SUPABASE_FREE_PLAN_REFERENCE = Object.freeze({
   support: 'Community support',
 })
 const R2_FREE_PLAN_STORAGE_BYTES = 10 * GB
-const INTERNAL_TEAM_NAME = 'Equipo administrativo'
-
 export function resolvePort(rawValue) {
   const parsedPort = Number(rawValue ?? 8787)
   if (!Number.isInteger(parsedPort) || parsedPort <= 0) {
@@ -723,16 +722,7 @@ export function createAdminApiApp({
     delete profile.auth_user_id
     res.json({ profile })
   })
-  app.get('/portal/plazas', async (_req, res) => {
-    const { data, error } = await adminSupabase.from('plazas').select('id,nombre').eq('activa', true).order('nombre')
-    if (error) { jsonError(res, 500, 'No se pudo obtener las plazas.', error.message); return }
-    res.json({ plazas: data ?? [] })
-  })
-  app.get('/portal/municipios', async (_req, res) => {
-    const municipios = await cargarMunicipios(adminSupabase)
-    res.setHeader('Cache-Control', 'private, max-age=3600')
-    res.json({ municipios })
-  })
+  registrarRutasPortalTerritorio(app, { adminSupabase, jsonError })
   app.use(['/portal/users', '/portal/activations', '/portal/metrics'], exigirAlcance(adminSupabase, jsonError))
   registrarRutasPortalUsuarios(app, { adminSupabase, jsonError })
 
@@ -825,7 +815,8 @@ export function createAdminApiApp({
   registrarRutasViajes(app, { adminSupabase, jsonError })
   registrarRutasLugares(app, { adminSupabase, jsonError })
   registrarRutasEventos(app, { adminSupabase, jsonError })
-  registrarRutasPlazaMunicipios(app, { adminSupabase, jsonError, requireAdminReauthentication })
+  registrarRutasTerritorio(app, { adminSupabase, jsonError, requireAdminReauthentication })
+  registrarRutasOrganizacion(app, { adminSupabase, jsonError, requireAdminReauthentication })
   registrarRutasUsuarios(app, {
     adminSupabase,
     jsonError,
@@ -835,150 +826,6 @@ export function createAdminApiApp({
 
 
 
-
-  app.get(
-    '/admin/organization-options',
-    async (_req, res) => {
-      try {
-        res.json(await cargarOpcionesOrganizacion(adminSupabase))
-      } catch (error) {
-        jsonError(res, 500, 'No se pudo cargar la estructura organizacional.', error?.message)
-      }
-    }
-  )
-
-  app.get('/admin/teams', async (_req, res) => {
-    const options = await cargarOpcionesOrganizacion(adminSupabase)
-    const { data: members, error } = await adminSupabase.from('activador_equipo_historial')
-      .select('activador_id,equipo_id').is('fin', null)
-    if (error) {
-      jsonError(res, 500, 'No se pudo contar los integrantes.', error.message)
-      return
-    }
-    const memberCount = new Map()
-    for (const member of members ?? []) memberCount.set(member.equipo_id, (memberCount.get(member.equipo_id) ?? 0) + 1)
-    res.json({ ...options, equipos: options.equipos.map((team) => ({ ...team, integrantes: memberCount.get(team.id) ?? 0 })) })
-  })
-
-  app.get('/admin/teams/:teamId', async (req, res) => {
-    const teamId = normalizeText(req.params.teamId)
-    const [{ data: memberships, error: membershipsError }, { data: history, error: historyError }] = await Promise.all([
-      adminSupabase.from('activador_equipo_historial').select('activador_id').eq('equipo_id', teamId).is('fin', null),
-      adminSupabase.from('equipo_lider_historial').select('id,lider_id,inicio,fin,motivo').eq('equipo_id', teamId).order('inicio', { ascending: false }),
-    ])
-    const memberIds = (memberships ?? []).map((item) => item.activador_id)
-    const { data: members, error: membersError } = memberIds.length && !membershipsError
-      ? await adminSupabase.from('activadores').select('usuario_id,nombre,email,estado,plaza,plaza_base').in('usuario_id', memberIds).order('nombre')
-      : { data: [], error: null }
-    const schemaError = membershipsError || membersError || historyError
-    if (schemaError) {
-      jsonError(res, 500, 'No se pudo cargar el detalle del equipo.', schemaError.message)
-      return
-    }
-    res.json({ integrantes: members ?? [], historial: history ?? [] })
-  })
-
-  app.post('/admin/teams', async (req, res) => {
-    const numero = Number(req.body?.numero)
-    const nombre = normalizeText(req.body?.nombre) || INTERNAL_TEAM_NAME
-    const plazaId = normalizeNullableText(req.body?.plaza_id)
-    const liderId = normalizeNullableText(req.body?.lider_id)
-    if (!Number.isSafeInteger(numero) || numero <= 0) {
-      jsonError(res, 400, 'Número de equipo es obligatorio.')
-      return
-    }
-    if (!plazaId) {
-      jsonError(res, 400, 'Plaza es obligatoria.')
-      return
-    }
-    const { data: duplicateTeam, error: duplicateError } = await adminSupabase.from('equipos')
-      .select('id').eq('numero', numero).limit(1)
-    if (duplicateError) { jsonError(res, 500, 'No se pudo validar el numero de equipo.', duplicateError.message); return }
-    if (duplicateTeam?.length) { jsonError(res, 409, 'Ya existe un equipo con ese numero.'); return }
-    const { data: team, error } = await adminSupabase.from('equipos').insert({
-      numero, nombre, plaza_id: plazaId, lider_actual_id: null, activo: true,
-    }).select('*').single()
-    if (error) { jsonError(res, 500, 'No se pudo crear el equipo.', error.message); return }
-    if (liderId) {
-      const { error: leaderError } = await adminSupabase.rpc('asignar_lider_equipo', { p_equipo_id: team.id, p_lider_id: liderId, p_motivo: 'Creacion administrativa de equipo' })
-      if (leaderError) {
-        await adminSupabase.from('equipos').delete().eq('id', team.id)
-        jsonError(res, 409, 'No se pudo asignar el lider.', leaderError.message)
-        return
-      }
-    }
-    res.status(201).json({ team: { ...team, lider_actual_id: liderId } })
-  })
-
-  app.patch('/admin/teams/:teamId', async (req, res) => {
-    const teamId = normalizeText(req.params.teamId)
-    const numero = Number(req.body?.numero)
-    const nombre = normalizeText(req.body?.nombre)
-    const plazaId = normalizeNullableText(req.body?.plaza_id)
-    const facturadorId = normalizeNullableText(req.body?.facturador_id)
-    const liderId = normalizeNullableText(req.body?.lider_id)
-    const activo = req.body?.activo
-    if (!teamId || !Number.isSafeInteger(numero) || numero <= 0 || !nombre || typeof activo !== 'boolean') {
-      jsonError(res, 400, 'Numero, nombre y estado son obligatorios.')
-      return
-    }
-    const { data: duplicateTeam, error: duplicateError } = await adminSupabase.from('equipos')
-      .select('id').eq('numero', numero).neq('id', teamId).limit(1)
-    if (duplicateError) { jsonError(res, 500, 'No se pudo validar el numero de equipo.', duplicateError.message); return }
-    if (duplicateTeam?.length) { jsonError(res, 409, 'Ya existe un equipo con ese numero.'); return }
-    const { error } = await adminSupabase.rpc('actualizar_equipo_organizacion', {
-      p_equipo_id: teamId, p_numero: numero, p_nombre: nombre, p_plaza_id: plazaId,
-      p_facturador_id: facturadorId, p_lider_id: liderId, p_activo: activo, p_inicio: new Date().toISOString(),
-      p_motivo: 'Edicion administrativa de equipo',
-    })
-    if (error) {
-      jsonError(res, error.code === '23P01' || error.code === '23505' ? 409 : 500, 'No se pudo actualizar el equipo.', error.message)
-      return
-    }
-    res.json({ ok: true })
-  })
-
-  app.delete('/admin/teams/:teamId', requireAdminReauthentication, async (req, res) => {
-    const teamId = normalizeText(req.params.teamId)
-    if (!teamId) { jsonError(res, 400, 'Parametro teamId requerido.'); return }
-
-    const { data: team, error: teamError } = await adminSupabase.from('equipos').select('*').eq('id', teamId).maybeSingle()
-    if (teamError) { jsonError(res, 500, 'No se pudo leer el equipo.', teamError.message); return }
-    if (!team) { jsonError(res, 404, 'Equipo no encontrado.'); return }
-
-    const checks = await Promise.all([
-      adminSupabase.from('activadores').select('usuario_id', { count: 'exact', head: true }).eq('equipo_id', teamId),
-      adminSupabase.from('equipo_lider_historial').select('id', { count: 'exact', head: true }).eq('equipo_id', teamId),
-    ])
-    const failed = checks.find((item) => item.error)
-    if (failed) { jsonError(res, 500, 'No se pudo verificar relaciones del equipo.', failed.error.message); return }
-    if (checks.some((item) => (item.count ?? 0) > 0)) { res.status(409).json({ ok: false, deleted: false, message: 'No se puede eliminar el equipo porque tiene integrantes o historial relacionado. Debe deshabilitarse.' }); return }
-
-    const { error: deleteErr } = await adminSupabase.from('equipos').delete().eq('id', teamId)
-    if (deleteErr) { jsonError(res, deleteErr.code === '23503' ? 409 : 500, deleteErr.code === '23503' ? 'No se puede eliminar el equipo porque tiene información relacionada. Debe deshabilitarse.' : 'No se pudo eliminar el equipo.', deleteErr.message); return }
-    res.json({ ok: true, deleted: true, message: 'Equipo eliminado correctamente.' })
-  })
-
-  app.get('/admin/plazas', async (_req, res) => {
-    const { data, error } = await adminSupabase.from('plazas').select('id,nombre,nombre_normalizado,activa').order('nombre')
-    if (error) { jsonError(res, 500, 'No se pudo obtener las plazas.', error.message); return }
-    res.json({ plazas: data ?? [] })
-  })
-
-  app.patch('/admin/plazas/:plazaId', async (req, res) => {
-    const plazaId = normalizeText(req.params.plazaId)
-    if (!plazaId) { jsonError(res, 400, 'Parametro plazaId requerido.'); return }
-    const nombre = normalizeNullableText(req.body?.nombre)
-    const activa = req.body?.activa
-    const updates = {}
-    if (nombre != null) updates.nombre = nombre
-    if (typeof activa === 'boolean') updates.activa = activa
-    if (Object.keys(updates).length === 0) { jsonError(res, 400, 'Nada que actualizar.'); return }
-    if (updates.nombre) updates.nombre_normalizado = foldText(updates.nombre)
-    const { error } = await adminSupabase.from('plazas').update(updates).eq('id', plazaId)
-    if (error) { jsonError(res, 500, 'No se pudo actualizar la plaza.', error.message); return }
-    res.json({ ok: true })
-  })
 
 
 

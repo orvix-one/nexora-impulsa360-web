@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { municipioIdValido } from '../server/plazaMunicipios.js'
+import { municipioIdValido } from '../server/territorio/plazaMunicipios.js'
 import { filasPlazas, municipiosConvertibles } from '../src/lib/plazasYolopago.js'
 
 test('distingue plazas departamentales de municipales y solo ofrece extraer municipios departamentales', () => {
