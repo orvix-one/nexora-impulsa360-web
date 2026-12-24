@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createAdminApiApp, buildEvidenceToken } from '../server/app.js'
+import { createAdminApiApp } from '../server/app.js'
+import { buildEvidenceToken } from '../server/evidencias/enlaces.js'
 import { archivarFotos } from '../server/archivarFotos.js'
 import { createFotoStorage } from '../server/fotoStorage.js'
 import { resolveR2AccountId } from '../server/r2.js'

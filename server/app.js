@@ -1,16 +1,13 @@
 import express from 'express'
 import { createAdminClient, createUserClient } from './platform/supabase.js'
 import { createGuards } from './platform/auth/guards.js'
-import { hasTokenFormat } from './platform/signedLinks.js'
 import { buildAllowedOrigins, createCors } from './platform/http/cors.js'
-import { handleBodyParseError, jsonError, handleUnexpectedError, noCache } from './platform/http/errors.js'
-import { sanitizeLogDetails } from './platform/http/logs.js'
+import { handleBodyParseError, jsonError, handleUnexpectedError } from './platform/http/errors.js'
 import { createRateLimiter } from './platform/http/rateLimit.js'
 import { applySecurityHeaders, timingSafeEqualText } from './platform/http/security.js'
 import { parseLimit } from './platform/http/validation.js'
 import { exigirAlcance } from './alcance.js'
 import { resolveMovilUser, resolvePortalUser } from './portalAuth.js'
-import { resolveStorageLocation, resolveStorageObjectPathFromFotoUrl, toR2StoredValue } from './storagePaths.js'
 import { createR2BackupStorage, createR2Storage, R2_USO_KEY, registrarUsoR2 } from './r2.js'
 import { createFotoStorage } from './fotoStorage.js'
 import { archivarFotos } from './archivarFotos.js'
@@ -23,9 +20,9 @@ import { cargarOpcionesOrganizacion } from './organizacion/data.js'
 import { registrarRutasOrganizacion } from './organizacion/routes.js'
 import { registrarRutasActivaciones, registrarRutasPortalActivaciones } from './activaciones/routes.js'
 import { registrarRutasMetricas } from './metricas/routes.js'
-import { verifyEvidenceToken } from './evidencias/enlaces.js'
+import { registrarRutasEvidencias } from './evidencias/routes.js'
+import { registrarRutasMovil } from './movil/routes.js'
 import { registrarRutasPortalTerritorio, registrarRutasTerritorio } from './territorio/routes.js'
-import { APP_BUILD_MINIMO, URL_TIENDA_APP } from './versionApp.js'
 import { normalizeEmail, normalizeText } from '../shared/text.js'
 
 const REQUIRED_ENV = [
@@ -43,21 +40,6 @@ const ADMIN_RATE_LIMIT = Object.freeze({
   maxRequests: 20,
 })
 const REQUEST_BODY_LIMIT = '1mb'
-const EVIDENCE_LINK_TYPES = Object.freeze({ principal: 'foto_url', 'cash-in': 'foto_cash_in' })
-const EVIDENCE_LINK_SIGNED_TTL_SECONDS = 300
-const EVIDENCE_LINK_RATE_LIMIT = Object.freeze({
-  windowMs: 60 * 1000,
-  maxRequests: 60,
-})
-const MOVIL_RATE_LIMIT = Object.freeze({
-  windowMs: 60 * 1000,
-  maxRequests: 120,
-})
-const MOVIL_PHOTO_PATH_PATTERN = /^activaciones\/([0-9a-f-]{36})\/[0-9a-f-]{36}\/(principal|cash-in)\.jpg$/
-const MOVIL_PHOTO_MAX_BYTES = 6 * 1024 * 1024
-const MOVIL_UPLOAD_URL_TTL_SECONDS = 15 * 60
-const MOVIL_READ_URL_TTL_SECONDS = 60 * 60
-const MOVIL_READ_MAX_VALUES = 20
 const ARCHIVE_DEFAULT_RETENTION_DAYS = 2
 const ARCHIVE_CRON_BUDGET_MS = 270 * 1000
 const ARCHIVE_CRON_MAX_OBJECTS = 6000
@@ -79,7 +61,6 @@ const SUPABASE_FREE_PLAN_REFERENCE = Object.freeze({
   support: 'Community support',
 })
 const R2_FREE_PLAN_STORAGE_BYTES = 10 * GB
-export { buildEvidencePath, buildEvidenceToken, verifyEvidenceToken } from './evidencias/enlaces.js'
 
 export function resolvePort(rawValue) {
   const parsedPort = Number(rawValue ?? 8787)
@@ -413,117 +394,8 @@ export function createAdminApiApp({
     res.json({ ok: true })
   })
 
-  app.get('/evidencia/:activacionId/:tipo/:token', createRateLimiter(EVIDENCE_LINK_RATE_LIMIT), async (req, res) => {
-    const activacionId = normalizeText(req.params.activacionId)
-    const tipo = normalizeText(req.params.tipo)
-    const token = normalizeText(req.params.token)
-    const column = EVIDENCE_LINK_TYPES[tipo]
-
-    if (!activacionId || !column || !hasTokenFormat(token)) {
-      jsonError(res, 404, 'No encontrado.')
-      return
-    }
-
-    const { data: row, error } = await adminSupabase.from('activaciones')
-      .select('id,foto_url,foto_cash_in')
-      .eq('id', activacionId)
-      .maybeSingle()
-
-    if (error || !row) {
-      jsonError(res, 404, 'No encontrado.')
-      return
-    }
-
-    const storedValue = tipo === 'principal' ? row.foto_url : row.foto_cash_in
-    const objectPath = resolveStorageObjectPathFromFotoUrl(storedValue, activacionesBucket)
-
-    if (!objectPath || !verifyEvidenceToken(env.EVIDENCE_LINK_SECRET, activacionId, tipo, objectPath, token)) {
-      jsonError(res, 404, 'No encontrado.')
-      return
-    }
-
-    let signedUrl = null
-    let signError = null
-    try {
-      signedUrl = (await fotoStorage.signMany([storedValue], EVIDENCE_LINK_SIGNED_TTL_SECONDS)).get(storedValue) ?? null
-    } catch (error) {
-      signError = error
-    }
-
-    if (signError || !signedUrl) {
-      console.error('[admin-api] No se pudo firmar una evidencia.', sanitizeLogDetails(signError))
-      jsonError(res, 500, 'No se pudo resolver la evidencia.')
-      return
-    }
-
-    noCache(res)
-    res.redirect(302, signedUrl)
-  })
-
-  // Public: the app checks it before login.
-  app.get('/movil/version', (_req, res) => {
-    res.set('Cache-Control', 'public, max-age=300')
-    res.json({ build_minimo: APP_BUILD_MINIMO, url_tienda: URL_TIENDA_APP })
-  })
-
-  app.use('/movil', authenticateMobile, createRateLimiter(MOVIL_RATE_LIMIT, (req) => req.movilUser.authUserId))
-
-  app.post('/movil/fotos/subida', async (req, res) => {
-    const objectPath = normalizeText(req.body?.path)
-    const size = Number(req.body?.size)
-    const match = objectPath.match(MOVIL_PHOTO_PATH_PATTERN)
-
-    if (!match || match[1] !== req.movilUser.authUserId.toLowerCase()) {
-      jsonError(res, 403, 'Ruta de foto no permitida.')
-      return
-    }
-    if (!Number.isInteger(size) || size <= 0 || size > MOVIL_PHOTO_MAX_BYTES) {
-      jsonError(res, 400, 'Tamano de foto invalido (maximo 6 MB).')
-      return
-    }
-    if (!r2UploadsEnabled) {
-      res.status(409).json({ error: 'Subida directa deshabilitada.', fallback: 'supabase' })
-      return
-    }
-
-    const url = await r2.signPut(objectPath, { contentType: 'image/jpeg', contentLength: size }, MOVIL_UPLOAD_URL_TTL_SECONDS)
-    noCache(res)
-    res.json({
-      url,
-      method: 'PUT',
-      headers: { 'content-type': 'image/jpeg' },
-      storedValue: toR2StoredValue(objectPath),
-      expiresIn: MOVIL_UPLOAD_URL_TTL_SECONDS,
-    })
-  })
-
-  app.post('/movil/fotos/lectura', async (req, res) => {
-    const values = req.body?.values
-    if (!Array.isArray(values) || !values.length || values.length > MOVIL_READ_MAX_VALUES ||
-      values.some((value) => typeof value !== 'string')) {
-      jsonError(res, 400, `values debe ser una lista de 1 a ${MOVIL_READ_MAX_VALUES} textos.`)
-      return
-    }
-
-    const ownPrefix = `activaciones/${req.movilUser.authUserId}/`
-    let userSupabase = null
-    const allowed = []
-    for (const value of new Set(values)) {
-      const location = resolveStorageLocation(value, activacionesBucket)
-      if (!location) continue
-      if (location.objectPath.startsWith(ownPrefix)) {
-        allowed.push(value)
-        continue
-      }
-      userSupabase ??= createUserSupabase(req.movilUser.token)
-      const { data: canRead, error } = await userSupabase.rpc('puede_leer_foto_activacion_equipo', { p_nombre: location.objectPath })
-      if (!error && canRead === true) allowed.push(value)
-    }
-
-    const signed = allowed.length ? await fotoStorage.signMany(allowed, MOVIL_READ_URL_TTL_SECONDS) : new Map()
-    noCache(res)
-    res.json({ urls: Object.fromEntries(values.map((value) => [value, signed.get(value) ?? null])) })
-  })
+  registrarRutasEvidencias(app, { adminSupabase, jsonError, fotoStorage, activacionesBucket, evidenceSecret: env.EVIDENCE_LINK_SECRET })
+  registrarRutasMovil(app, { jsonError, authenticateMobile, createUserSupabase, fotoStorage, activacionesBucket, r2, r2UploadsEnabled })
 
   function requireCronSecret(req, res, next) {
     const expected = normalizeText(env.CRON_SECRET)
