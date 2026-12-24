@@ -1,4 +1,3 @@
-// Nightly logical DB backup to the R2 backups bucket: one read-only snapshot of every public table plus auth users, as gzipped CSV with a manifest and a status file.
 import crypto from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import pg from 'pg'

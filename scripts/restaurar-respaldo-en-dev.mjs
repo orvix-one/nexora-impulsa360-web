@@ -9,7 +9,7 @@ import { from as copyFrom } from 'pg-copy-streams'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { createR2BackupStorage } from '../server/r2.js'
-import { RESPALDO_DB_PREFIX, RESPALDO_ESTADO_KEY } from '../server/respaldoDb.js'
+import { RESPALDO_DB_PREFIX, RESPALDO_ESTADO_KEY } from '../server/mantenimiento/respaldoDb.js'
 import { pathToFileURL } from 'node:url'
 
 const MIGRACIONES_DIR = 'supabase/migrations'

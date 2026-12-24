@@ -1,6 +1,5 @@
-// Supabase -> R2 photo archive: copy, verify size and md5, compare-and-swap the column to `r2:<path>`, then delete from Supabase.
 import crypto from 'node:crypto'
-import { toR2StoredValue } from './storagePaths.js'
+import { toR2StoredValue } from '../storagePaths.js'
 
 async function archivarObjeto({ adminSupabase, r2, bucketName, candidato }) {
   const { name, size, activacion_id: activacionId, campo } = candidato
@@ -49,7 +48,7 @@ export async function archivarFotos({
   concurrencia = 1,
   deadline = Infinity,
   dryRun = false,
-  onItem = () => {},
+  onItem = /** @type {(item: { candidato: any, estado: string, motivo?: string }) => void} */ (() => {}),
 }) {
   if (!r2) throw new Error('R2 no esta configurado.')
   const { data: candidatos, error } = await adminSupabase.rpc('listar_fotos_para_archivar', {

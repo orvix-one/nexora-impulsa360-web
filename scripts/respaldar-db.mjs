@@ -1,7 +1,7 @@
 // Manual run of the nightly DB backup and R2 usage snapshot.
 import 'dotenv/config'
 import { createR2BackupStorage, createR2Storage, registrarUsoR2 } from '../server/r2.js'
-import { abrirFuentePostgres, respaldarDb } from '../server/respaldoDb.js'
+import { abrirFuentePostgres, respaldarDb } from '../server/mantenimiento/respaldoDb.js'
 
 const dbUrl = process.env.DB_URL
 const r2 = createR2BackupStorage(process.env)

@@ -1,7 +1,7 @@
 // Manual run of the nightly Supabase -> R2 photo archive. Flags: --dias N, --limit N, --concurrencia N, --dry-run.
 import 'dotenv/config'
 import { createClient } from '@supabase/supabase-js'
-import { archivarFotos } from '../server/archivarFotos.js'
+import { archivarFotos } from '../server/mantenimiento/archivarFotos.js'
 import { createR2Storage } from '../server/r2.js'
 
 const args = process.argv.slice(2)
