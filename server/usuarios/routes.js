@@ -20,6 +20,12 @@ import { conMarcaDeAcceso, equiposActivosONull, ESTADOS_PERMITIDOS, resolverRole
 
 /** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
 export function registrarRutasPortalUsuarios(app, { adminSupabase, jsonError }) {
+  app.get('/portal/me', (req, res) => {
+    const profile = { ...req.user }
+    delete profile.auth_user_id
+    res.json({ profile })
+  })
+
   app.get('/portal/users', async (req, res) => {
     const soloActivadores = req.alcance.tipo === 'banco'
     let query = adminSupabase.from('activadores')

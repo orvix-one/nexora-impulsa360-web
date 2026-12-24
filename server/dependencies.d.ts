@@ -26,3 +26,8 @@ export interface Dependencies {
   evidenceSecret: string | undefined
   metricsPageSize: number
 }
+
+export type AppOptions = { env?: NodeJS.ProcessEnv } & Partial<Pick<
+  Dependencies,
+  'adminSupabase' | 'r2' | 'r2Respaldos' | 'createUserSupabase' | 'abrirFuenteRespaldo' | 'metricsPageSize'
+>>

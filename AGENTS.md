@@ -4,7 +4,7 @@
 
 - Vue 3.5 + Vite 6 SPA in JS (no TS) with vue-router. UI and copy in Spanish (Bolivia, `America/La_Paz`). Views in `src/pages` and `src/components`, SPA logic in `src/lib`, rules shared with the API in `shared/`, API infrastructure in `server/platform/` (boundaries and naming in `ARCHITECTURE.md`).
 - HTTP: client calls only via `src/lib/api.js` (`apiRequest`); server auth only via `authenticate`/`requireAdmin` (Bearer + `getClaims`).
-- API: Express 5 in `server/app.js`, deployed as one Vercel function (`api/index.js`, `/api/*` rewrite, region `gru1`, next to Supabase). Locally: `npm run dev:api` + `npm run dev`.
+- API: Express 5, one folder per domain module in `server/<modulo>/`, wired in `server/app.js`; deployed as one Vercel function (`api/index.js`, `/api/*` rewrite, region `gru1`, next to Supabase). Locally: `npm run dev:api` + `npm run dev`.
 - Supabase backend. The API uses the service-role key, so RLS does not apply: scope access by hand. Portal roles: `administrador`, `lider`, `banco`; admin = `req.user.isAdmin` (`roles` includes `administrador`).
 - The mobile app (`../impulsa360-mobile`) writes to the same database.
 - `public/geo/*.geojson`: municipio and departamento polygons for the Metrics map, extracted from the `municipios.geom` migration (provenance in each file's `fuente`). Regenerate only if that geometry changes.

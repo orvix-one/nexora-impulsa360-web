@@ -9,10 +9,12 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - `src/pages`, `src/components`, `src/lib`: the SPA (views, components, shared logic).
 - `src/pages/MetricasPage.vue` + `src/pages/metricas/*Tab.vue` (Resumen, Equipos, Campo as child routes of `/metricas`); widgets in `src/components/metrics/`; all metrics logic in `src/lib/metrics/` (pure, tested); shared state and URL-synced filters in `useMetricas.js`.
 - `src/lib/api.js`: the only HTTP client (`apiRequest`); `src/lib/authStore.js`: session + profile.
-- `server/app.js`: the API (`/portal/*` scoped reads, `/admin/*` writes, `/evidencia/*` photo links). Helpers in `server/*.js`; `server/portalAuth.js` resolves the user.
+- `server/app.js`: composition root. It builds the dependencies (`server/dependencies.d.ts`), sets the guard of each route prefix and registers the modules; it holds no business logic. Environment variables are read in `server/config.js`.
+- `server/<modulo>/`: one folder per domain module: `routes.js` (HTTP), `data.js` (queries) and `rules.js` (pure logic), only the ones it needs. Modules receive their dependencies as arguments, and `data.js` is private to its module.
+- `server/*.js`: what several modules share (user, scope, photo storage) and modules still in a single file.
 - `server/platform/`: domain-agnostic infrastructure (HTTP, auth guards, signed links, Supabase clients). It knows no tables and imports nothing from the domain modules.
 - `shared/`: pure rules used by both the SPA and the API, without dependencies. It imports nothing from `src/` or `server/`.
-- These boundaries, and `src/` never importing `server/`, are enforced by `no-restricted-imports` in `eslint.config.js`.
+- These boundaries, the privacy of `data.js`, and `src/` never importing `server/`, are enforced by `no-restricted-imports` in `eslint.config.js`.
 - `api/index.js`: Vercel entry. `tests/`: `node:test`. `supabase/`: schema and migrations (with README).
 
 ## Practices
@@ -24,7 +26,7 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - Order is always `created_at desc, id asc`.
 - Select lists are static; no schema discovery at runtime. The schema is `supabase/migrations/20261029000000_baseline.sql` plus later migrations.
 - Photos are served through HMAC evidence links; the service-role key never reaches the client. New photos live in Cloudflare R2 (`r2:` prefix in `foto_url`/`foto_cash_in`); a nightly cron (`server/mantenimiento/archivarFotos.js`) moves older ones out of the Supabase bucket.
-- Pure logic lives in `src/lib`, `shared/` and `server/*.js`; route handlers are plain async functions (Express 5 forwards rejections to the error handler); HTTP tests run the real app against `tests/helpers/fakeSupabase.mjs`.
+- Pure logic lives in `src/lib`, `shared/` and each module's `rules.js`; route handlers are plain async functions (Express 5 forwards rejections to the error handler); HTTP tests run the real app against `tests/helpers/fakeSupabase.mjs`.
 - Database changes need approval and go through `supabase/migrations/` (workflow in `supabase/README.md`). Never edit the schema in the SQL Editor.
 - Deploy is a push to `main` (Vercel): run test, lint, typecheck and build first. `vercel.json` sets the security headers (CSP, frame, HSTS) for the SPA; the API sets its own.
 

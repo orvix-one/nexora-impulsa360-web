@@ -1,5 +1,6 @@
 import dotenv from 'dotenv'
-import { createAdminApiApp, resolvePort } from './app.js'
+import { createAdminApiApp } from './app.js'
+import { resolvePort } from './config.js'
 
 dotenv.config()
 

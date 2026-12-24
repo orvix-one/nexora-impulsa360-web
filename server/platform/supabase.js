@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js'
 const NO_SESSION = { autoRefreshToken: false, persistSession: false }
 
 /**
- * @param {{ SUPABASE_URL?: string, SUPABASE_SERVICE_ROLE_KEY?: string }} env
+ * @param {NodeJS.ProcessEnv} env
  * @returns {Db}
  */
 export function createAdminClient(env) {
@@ -15,7 +15,7 @@ export function createAdminClient(env) {
 }
 
 /**
- * @param {{ SUPABASE_URL?: string, VITE_SUPABASE_ANON_KEY?: string }} env
+ * @param {NodeJS.ProcessEnv} env
  * @param {string} token
  * @returns {Db}
  */
