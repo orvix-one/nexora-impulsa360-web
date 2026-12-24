@@ -169,8 +169,9 @@ export function registrarRutasNotificaciones(app, { adminSupabase, jsonError }) 
 
       if (audience === 'all' || audience === 'role') {
         let recipientsQuery = adminSupabase.from('activadores')
-          .select('usuario_id, nombre, email, rol').eq('estado', 'activo').not('usuario_id', 'is', null)
-        if (audience === 'role') recipientsQuery = recipientsQuery.eq('rol', targetRole)
+          .select(audience === 'role' ? 'usuario_id, nombre, email, activador_roles!inner(rol)' : 'usuario_id, nombre, email')
+          .eq('estado', 'activo').not('usuario_id', 'is', null)
+        if (audience === 'role') recipientsQuery = recipientsQuery.eq('activador_roles.rol', targetRole)
         const { data, error } = await recipientsQuery
 
         if (error) {
@@ -179,7 +180,7 @@ export function registrarRutasNotificaciones(app, { adminSupabase, jsonError }) 
         }
 
         const dedupedRecipients = new Map()
-        for (const item of data ?? []) {
+        for (const item of /** @type {any[]} */ (data ?? [])) {
           if (item?.usuario_id && !dedupedRecipients.has(item.usuario_id)) {
             dedupedRecipients.set(item.usuario_id, item)
           }
@@ -189,7 +190,7 @@ export function registrarRutasNotificaciones(app, { adminSupabase, jsonError }) 
       } else {
         const { data, error } = await adminSupabase
           .from('activadores')
-          .select('usuario_id, nombre, email, rol')
+          .select('usuario_id, nombre, email')
           .in('usuario_id', specificUserIds)
           .eq('estado', 'activo')
 
