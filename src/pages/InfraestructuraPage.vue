@@ -13,23 +13,14 @@ const loadingSummary = ref(false)
 const summary = ref(null)
 const lastUpdated = ref(null)
 
-const hasDatabaseExact = computed(() => isNonNegative(summary.value?.database_size_bytes))
-const databaseUsedBytes = computed(() => (hasDatabaseExact.value
-  ? Number(summary.value.database_size_bytes)
-  : summary.value?.database_estimation?.estimated_database_used_bytes ?? null))
+const capacidad = computed(() => summary.value?.capacidad ?? null)
 const hasR2Usage = computed(() => isNonNegative(summary.value?.r2_used_bytes))
-const combinedEstimate = computed(() => summary.value?.combined_capacity_estimation ?? null)
 const r2UsedBytes = computed(() => sumBytes([summary.value?.r2_used_bytes, summary.value?.r2_backup_bytes]))
-
-const capacityLabel = computed(() => {
-  const remaining = combinedEstimate.value?.estimated_activaciones_with_photo_remaining
-  return remaining === null || remaining === undefined ? 'N/D' : formatNumber(remaining)
-})
-const limitingFactorLabel = computed(() => {
-  const factor = combinedEstimate.value?.limiting_factor
-  if (factor === 'storage') return hasR2Usage.value ? 'Primer limite: archivo de fotos' : 'Primer limite: bandeja de fotos'
-  if (factor === 'database') return 'Primer limite: base de datos'
-  return combinedEstimate.value?.unavailable_reason ?? 'Sin datos suficientes.'
+const limiteLabel = computed(() => {
+  const { limite, bytes_por_foto: bytesPorFoto } = capacidad.value ?? {}
+  if (!limite) return 'Sin datos suficientes.'
+  const nombre = limite === 'storage' ? 'archivo de fotos' : 'base de datos'
+  return `Primer limite: ${nombre}${bytesPorFoto ? ` · ${formatBytes(bytesPorFoto)} en fotos por activacion` : ''}`
 })
 
 const respaldo = computed(() => summary.value?.respaldo ?? null)
@@ -134,8 +125,8 @@ onMounted(() => {
             Activaciones que aun caben
             <InfoTip text="Cuantas activaciones con foto se pueden registrar antes de llenar el primer limite gratuito, al ritmo actual." />
           </p>
-          <p class="capacity-value">{{ capacityLabel }}</p>
-          <p class="capacity-detail">{{ limitingFactorLabel }}</p>
+          <p class="capacity-value">{{ capacidad?.activaciones_restantes == null ? 'N/D' : formatNumber(capacidad.activaciones_restantes) }}</p>
+          <p class="capacity-detail">{{ limiteLabel }}</p>
         </div>
 
         <div class="capacity-card">
@@ -147,63 +138,33 @@ onMounted(() => {
           <span class="capacity-source-badge" :class="{ 'capacity-source-alert': respaldoEstado.alerta }">{{ respaldoEstado.label }}</span>
           <p v-if="!respaldo?.ok && respaldo?.error" class="capacity-detail">{{ respaldo.error }}</p>
         </div>
-
-        <div class="capacity-card">
-          <p class="capacity-label">
-            Subida directa a Cloudflare
-            <InfoTip text="Activa: la app actualizada envia las fotos directo al archivo. Las versiones antiguas siempre usan la bandeja de Supabase." />
-          </p>
-          <p class="capacity-value">{{ summary.r2_uploads_enabled ? 'Activa' : 'Inactiva' }}</p>
-          <p class="capacity-detail">Fotos por activacion: {{ formatBytes(combinedEstimate?.average_photo_bytes) }}</p>
-        </div>
       </div>
 
       <section class="panel-card capacity-provider capacity-provider-supabase">
         <header class="capacity-provider-header">
           <span class="capacity-provider-mark">Supabase</span>
           <h2 class="capacity-provider-title">
-            Datos y bandeja de fotos
-            <InfoTip text="Activaciones, usuarios e inicio de sesion, mas la bandeja donde llegan las fotos de versiones antiguas de la app. Plan gratuito: si un limite se llena, la app deja de funcionar con normalidad." />
+            Base de datos
+            <InfoTip text="Activaciones, usuarios e inicio de sesion. Plan gratuito: si el limite se llena, la app deja de funcionar con normalidad." />
           </h2>
         </header>
 
         <div class="capacity-meter-block">
-          <div class="capacity-meter-head">
-            <p class="capacity-label">Base de datos</p>
-            <span class="capacity-source-badge" :class="{ 'capacity-source-estimated': !hasDatabaseExact }">
-              {{ hasDatabaseExact ? 'Medido' : 'Estimado' }}
-            </span>
-          </div>
           <div class="capacity-meter">
             <span
-              :class="`capacity-meter-${meterTone(databaseUsedBytes, summary.database_limit_bytes)}`"
-              :style="{ width: `${percentOf(databaseUsedBytes, summary.database_limit_bytes)}%` }"
+              :class="`capacity-meter-${meterTone(summary.database_size_bytes, summary.database_limit_bytes)}`"
+              :style="{ width: `${percentOf(summary.database_size_bytes, summary.database_limit_bytes)}%` }"
             ></span>
           </div>
           <p class="capacity-detail">
-            {{ hasDatabaseExact ? '' : '~' }}{{ formatBytes(databaseUsedBytes) }} usados ·
-            {{ formatFree(databaseUsedBytes, summary.database_limit_bytes) }}
+            {{ formatBytes(summary.database_size_bytes) }} usados ·
+            {{ formatFree(summary.database_size_bytes, summary.database_limit_bytes) }}
           </p>
         </div>
 
-        <div class="capacity-meter-block">
-          <div class="capacity-meter-head">
-            <p class="capacity-label">
-              Bandeja de fotos
-              <InfoTip :text="`Cada noche, las fotos con mas de ${summary.archive_retention_days} dias pasan al archivo de Cloudflare. Debe bajar a medida que los usuarios actualizan la app.`" />
-            </p>
-          </div>
-          <div class="capacity-meter">
-            <span
-              :class="`capacity-meter-${meterTone(summary.storage_used_bytes, summary.storage_limit_bytes)}`"
-              :style="{ width: `${percentOf(summary.storage_used_bytes, summary.storage_limit_bytes)}%` }"
-            ></span>
-          </div>
-          <p class="capacity-detail">
-            {{ formatBytes(summary.storage_used_bytes) }} · {{ formatNumber(summary.storage_objects_count) }} archivos ·
-            {{ formatFree(summary.storage_used_bytes, summary.storage_limit_bytes) }}
-          </p>
-        </div>
+        <p v-if="summary.storage_used_bytes > 0" class="capacity-detail">
+          Hay {{ formatBytes(summary.storage_used_bytes) }} en fotos esperando pasar a Cloudflare. Pasan solas en unos dias; si el aviso sigue, avisar a soporte.
+        </p>
       </section>
 
       <section class="panel-card capacity-provider capacity-provider-cloudflare">
@@ -286,12 +247,6 @@ onMounted(() => {
 .capacity-meter-block {
   display: grid;
   gap: 0.35rem;
-}
-
-.capacity-meter-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .capacity-meter {

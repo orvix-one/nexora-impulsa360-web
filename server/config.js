@@ -37,7 +37,6 @@ export function readConfig(env) {
     cronSecret: env.CRON_SECRET,
     r2UploadsAllowed: normalizeText(env.R2_UPLOADS_ENABLED).toLowerCase() !== 'false',
     archiveRetentionDays: resolverRetencionDias(env.FOTOS_RETENCION_SUPABASE_DIAS),
-    storageLimitMb: env.ADMIN_STORAGE_LIMIT_MB,
     databaseLimitMb: env.ADMIN_DATABASE_LIMIT_MB,
   }
 }

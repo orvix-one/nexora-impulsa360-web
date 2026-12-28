@@ -33,7 +33,6 @@ Variables backend (API admin):
 - `ADMIN_API_PORT` (opcional, por defecto `8787`)
 - `ADMIN_API_CORS_ORIGIN` (opcional, por defecto `http://localhost:5173,http://localhost:5174`)
 - `ADMIN_STORAGE_BUCKET_ACTIVACIONES` (opcional, por defecto usa `VITE_STORAGE_BUCKET_ACTIVACIONES` o `fotos-activaciones`)
-- `ADMIN_STORAGE_LIMIT_MB` (opcional, por defecto `1024` en base al plan Free)
 - `ADMIN_DATABASE_LIMIT_MB` (opcional, por defecto `500` en base al plan Free)
 
 ## Instalacion
@@ -156,7 +155,6 @@ Esquema, migraciones y flujo de trabajo: `supabase/README.md`. Modelo y reglas d
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `ADMIN_API_CORS_ORIGIN` (ej: `https://tu-dominio.com,https://*.vercel.app`)
    - `ADMIN_STORAGE_BUCKET_ACTIVACIONES` (opcional)
-   - `ADMIN_STORAGE_LIMIT_MB` (opcional, ejemplo `1024`, por defecto Free)
    - `ADMIN_DATABASE_LIMIT_MB` (opcional, ejemplo `500`, por defecto Free)
 4. Deploy.
 

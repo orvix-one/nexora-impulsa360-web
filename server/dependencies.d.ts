@@ -21,7 +21,6 @@ export interface Dependencies {
   abrirFuenteRespaldo: () => ReturnType<typeof abrirFuentePostgres>
   cronSecret: string | undefined
   archiveRetentionDays: number
-  storageLimitMb: string | undefined
   databaseLimitMb: string | undefined
   evidenceSecret: string | undefined
   metricsPageSize: number

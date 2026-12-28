@@ -1288,7 +1288,6 @@ button:disabled,
   font-weight: 700;
 }
 
-.capacity-source-estimated,
 .notification-stat-pending {
   background: #fff1cf;
   color: #865c00;
