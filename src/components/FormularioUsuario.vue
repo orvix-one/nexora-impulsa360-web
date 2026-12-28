@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { apiRequest } from '../lib/api'
-import { notifyError, notifySuccess, notifyWarning } from '../lib/feedback'
+import { getErrorMessage, notifyError, notifySuccess, notifyWarning } from '../lib/feedback'
 import {
   ajustarRoles,
   esRol,
@@ -79,10 +79,6 @@ function cambiarRol(rol, marcado) {
   ajustarRoles(form.value)
 }
 
-function mensajeDeError(error) {
-  return error instanceof Error && error.message ? error.message : 'Se produjo un error inesperado.'
-}
-
 function abrirCambioContrasena() {
   nuevaContrasena.value = ''
   mostrarContrasena.value = false
@@ -105,7 +101,7 @@ async function aplicarContrasena() {
     cambiandoContrasena.value = false
     nuevaContrasena.value = ''
   } catch (error) {
-    notifyError(mensajeDeError(error))
+    notifyError(getErrorMessage(error))
   } finally {
     guardandoContrasena.value = false
   }
@@ -125,7 +121,7 @@ async function guardar() {
     notifySuccess(esNuevo ? 'Usuario registrado.' : 'Usuario actualizado.')
     emit('guardado')
   } catch (error) {
-    notifyError(mensajeDeError(error))
+    notifyError(getErrorMessage(error))
   } finally {
     guardando.value = false
   }

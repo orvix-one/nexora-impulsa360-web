@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { clienteOComercio, formatearFechaHora, formatearHora, resultadoActivacion } from '../lib/activaciones/detalle'
+import { clienteOComercio, resultadoActivacion } from '../lib/activaciones/detalle'
+import { formatearFechaHoraConSegundos, formatearHora } from '../lib/fechas'
 import { etiquetaCiudadActivacion } from '../lib/plazas'
 import { contarRegistros } from '../../shared/text.js'
 import DetalleActivacion from './activaciones/DetalleActivacion.vue'
@@ -9,7 +10,7 @@ import FiltrosActivaciones from './activaciones/FiltrosActivaciones.vue'
 
 const ESPERA_FILTROS_MS = 300
 const COLUMNAS = [
-  { titulo: 'Fecha', valor: (fila) => fila.fecha_activacion || formatearFechaHora(fila.created_at) },
+  { titulo: 'Fecha', valor: (fila) => fila.fecha_activacion || formatearFechaHoraConSegundos(fila.created_at) },
   { titulo: 'Hora', valor: (fila) => formatearHora(fila.created_at) },
   { titulo: 'Activador o impulsador', valor: (fila) => fila.impulsador || '-' },
   { titulo: 'Cliente o comercio', valor: clienteOComercio },

@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
-import { notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation } from '../lib/feedback'
+import { formatearFechaHora } from '../lib/fechas'
+import { getErrorMessage, notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation } from '../lib/feedback'
 import { deduplicarPlazasCatalogo } from '../lib/plazas'
 import { contarRegistros } from '../../shared/text.js'
 import { esRol } from '../lib/usuarios'
@@ -21,7 +22,6 @@ const usuariosPorId = computed(() => Object.fromEntries(usuarios.value.map((u) =
 const plazasPorId = computed(() => Object.fromEntries(plazasCatalogo.value.map((p) => [p.id, p])))
 const facturadoresPorId = computed(() => Object.fromEntries((catalogo.value.facturadores ?? []).map((f) => [f.id, f])))
 
-function errorMessage(error) { return error instanceof Error ? error.message : 'Error inesperado.' }
 function liderNombre(id) { return id ? (usuariosPorId.value[id]?.nombre ?? 'Lider no disponible') : 'Sin lider' }
 function facturadorNombre(id) { return id ? (facturadoresPorId.value[id]?.nombre ?? 'Facturador no disponible') : 'Sin facturador' }
 function numeroEquipoValido(value) { return Number.isSafeInteger(Number(value)) && Number(value) > 0 }
@@ -36,7 +36,7 @@ async function cargar() {
     const [teams, users] = await Promise.all([apiRequest('/admin/teams'), apiRequest('/admin/users')])
     catalogo.value = teams
     usuarios.value = users.users ?? []
-  } catch (error) { notifyError(errorMessage(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { loading.value = false }
 }
 
@@ -55,7 +55,7 @@ async function crear() {
     await apiRequest('/admin/teams', { method: 'POST', body: nuevo.value })
     nuevo.value = { numero: '', plaza_id: '', lider_id: '' }
     await cargar(); notifySuccess('Equipo creado correctamente.')
-  } catch (error) { notifyError(errorMessage(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { procesando.value = false }
 }
 
@@ -81,7 +81,7 @@ async function guardar(team) {
   try {
     await apiRequest(`/admin/teams/${team.id}`, { method: 'PATCH', body: edicion.value })
     cancelar(); await cargar(); notifySuccess('Equipo actualizado correctamente.')
-  } catch (error) { notifyError(errorMessage(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { procesando.value = false }
 }
 async function cambiarEstado(team) {
@@ -92,14 +92,14 @@ async function cambiarEstado(team) {
       facturador_id: team.facturador_id ?? null, lider_id: team.lider_actual_id, activo: !team.activo,
     } })
     await cargar(); notifySuccess(team.activo ? 'Equipo desactivado.' : 'Equipo activado.')
-  } catch (error) { notifyError(errorMessage(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { procesando.value = false }
 }
 async function verDetalle(team) {
   try {
     const result = await apiRequest(`/admin/teams/${team.id}`)
     detalle.value = { team, ...result }
-  } catch (error) { notifyError(errorMessage(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
 }
 
 async function eliminarEquipo(team) {
@@ -110,7 +110,7 @@ async function eliminarEquipo(team) {
     const result = await apiRequest(`/admin/teams/${team.id}`, { method: 'DELETE', body: { password } })
     await cargar()
     notifySuccess(result.message ?? (result.deleted ? 'Equipo eliminado.' : 'Equipo inactivado.'))
-  } catch (error) { notifyError(error?.status === 409 ? (error.message && !error.message.startsWith('Error HTTP') ? error.message : 'No se puede eliminar este registro porque tiene información relacionada. Puede deshabilitarlo para conservar el historial.') : errorMessage(error)) }
+  } catch (error) { notifyError(error?.status === 409 ? (error.message && !error.message.startsWith('Error HTTP') ? error.message : 'No se puede eliminar este registro porque tiene información relacionada. Puede deshabilitarlo para conservar el historial.') : getErrorMessage(error)) }
   finally { procesando.value = false }
 }
 
@@ -151,7 +151,7 @@ onMounted(cargar)
     </div>
     <teleport to="body"><div v-if="detalle" class="confirm-overlay" @click.self="detalle = null"><section class="confirm-modal" role="dialog" aria-modal="true"><h3 class="confirm-title">Equipo #{{ detalle.team.numero }}</h3>
       <h4>Integrantes</h4><p v-if="!detalle.integrantes?.length" class="panel-empty">Sin integrantes.</p><ul v-else><li v-for="item in detalle.integrantes" :key="item.usuario_id">{{ item.nombre }} — {{ item.estado }}</li></ul>
-      <h4>Historial de líderes</h4><p v-if="!detalle.historial?.length" class="panel-empty">Sin historial.</p><ul v-else><li v-for="item in detalle.historial" :key="item.id">{{ liderNombre(item.lider_id) }} — {{ new Date(item.inicio).toLocaleString() }} a {{ item.fin ? new Date(item.fin).toLocaleString() : 'vigente' }}</li></ul>
+      <h4>Historial de líderes</h4><p v-if="!detalle.historial?.length" class="panel-empty">Sin historial.</p><ul v-else><li v-for="item in detalle.historial" :key="item.id">{{ liderNombre(item.lider_id) }} — {{ formatearFechaHora(item.inicio) }} a {{ item.fin ? formatearFechaHora(item.fin) : 'vigente' }}</li></ul>
       <div class="confirm-actions"><button class="boton" @click="detalle = null">Cerrar</button></div>
     </section></div></teleport>
   </section>

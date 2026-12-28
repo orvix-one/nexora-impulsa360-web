@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { apiRequest } from '../lib/api'
-import { notifyError } from '../lib/feedback'
+import { getErrorMessage, notifyError } from '../lib/feedback'
 import MapaLugar from './MapaLugar.vue'
 import SelectorRadio from './SelectorRadio.vue'
 
@@ -16,7 +16,7 @@ async function buscar() {
   if (busqueda.value.trim().length < 3) return
   buscando.value = true
   try { resultados.value = (await apiRequest(`/admin/lugares/buscar?q=${encodeURIComponent(busqueda.value.trim())}`)).resultados ?? [] }
-  catch (error) { notifyError(error instanceof Error ? error.message : 'Error inesperado.') }
+  catch (error) { notifyError(getErrorMessage(error)) }
   finally { buscando.value = false }
 }
 

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiRequest } from '../lib/api'
-import { notifyError, notifySuccess, notifyWarning, requestConfirmation } from '../lib/feedback'
+import { getErrorMessage, notifyError, notifySuccess, notifyWarning, requestConfirmation } from '../lib/feedback'
 import {
   cuandoEvento, ESTADOS_EVENTO, etiquetaEstadoEvento, filtrarEventos, opcionesLugar, RADIO_INICIAL, rangoEvento, SIN_LUGAR,
 } from '../../shared/eventos.js'
@@ -37,7 +37,6 @@ const eventosVisibles = computed(() => filtrarEventos(eventos.value, { estado: f
 const departamentos = computed(() => [...new Set(eventos.value.map((e) => e.departamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')))
 const lugaresVisibles = computed(() => lugares.value.filter((l) => containsNormalized(l.nombre, filtroLugar.value)))
 const lugarElegido = computed(() => lugares.value.find((l) => l.id === nuevo.value?.lugar_id) ?? null)
-const mensaje = (error) => (error instanceof Error ? error.message : 'Error inesperado.')
 
 async function cargar() {
   cargando.value = true
@@ -45,14 +44,14 @@ async function cargar() {
     const [e, l] = await Promise.all([apiRequest('/admin/eventos'), apiRequest('/admin/lugares')])
     eventos.value = e.eventos ?? []
     lugares.value = l.lugares ?? []
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { cargando.value = false }
 }
 
 async function cargarActivadores() {
   if (activadores.value.length) return
   try { activadores.value = activadoresElegibles((await apiRequest('/admin/users')).users ?? []) }
-  catch (error) { notifyError(mensaje(error)) }
+  catch (error) { notifyError(getErrorMessage(error)) }
 }
 
 function abrirNuevo() {
@@ -96,7 +95,7 @@ async function crearEvento() {
     nuevo.value = null
     notifySuccess('Evento creado.')
     await router.push(`/eventos/${evento.id}`)
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { guardando.value = false }
 }
 
@@ -120,7 +119,7 @@ async function guardarLugar() {
     edicionLugar.value = null
     notifySuccess(form.id ? 'Lugar guardado.' : 'Lugar creado.')
     await cargar()
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { guardando.value = false }
 }
 
@@ -132,7 +131,7 @@ async function eliminarLugar(lugar) {
     edicionLugar.value = null
     notifySuccess('Lugar eliminado.')
     await cargar()
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
 }
 
 onMounted(cargar)

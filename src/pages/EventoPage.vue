@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '../lib/api'
-import { notifyError, notifySuccess, notifyWarning, requestConfirmation } from '../lib/feedback'
+import { getErrorMessage, notifyError, notifySuccess, notifyWarning, requestConfirmation } from '../lib/feedback'
 import { cuandoEvento, etiquetaEstadoEvento, momentoEvento } from '../../shared/eventos.js'
 import { activadoresElegibles } from '../lib/viajes'
 import MapaLugar from '../components/MapaLugar.vue'
@@ -21,7 +21,6 @@ const disponibles = computed(() => {
   const actuales = new Set(evento.value?.activadores.map((a) => a.id) ?? [])
   return activadores.value.filter((a) => !actuales.has(a.id))
 })
-const mensaje = (error) => (error instanceof Error ? error.message : 'Error inesperado.')
 
 async function cargar() {
   cargando.value = true
@@ -29,7 +28,7 @@ async function cargar() {
     const datos = await apiRequest(`/admin/eventos/${route.params.id}`)
     evento.value = datos.evento
     resumen.value = datos.resumen
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { cargando.value = false }
 }
 
@@ -43,7 +42,7 @@ async function abrirSuma() {
   sumando.value = []
   if (activadores.value.length) return
   try { activadores.value = activadoresElegibles((await apiRequest('/admin/users')).users ?? []) }
-  catch (error) { notifyError(mensaje(error)) }
+  catch (error) { notifyError(getErrorMessage(error)) }
 }
 
 async function anadirActivadores() {
@@ -54,7 +53,7 @@ async function anadirActivadores() {
     notifySuccess(sumando.value.length === 1 ? 'Activador añadido.' : `${sumando.value.length} activadores añadidos.`)
     sumando.value = null
     await cargar()
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { guardando.value = false }
 }
 
@@ -69,7 +68,7 @@ async function accion(tipo) {
     await apiRequest(`/admin/eventos/${evento.value.id}/${tipo}`, { method: 'POST' })
     notifySuccess(tipo === 'finalizar' ? 'Evento finalizado.' : 'Evento cancelado.')
     await cargar()
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { guardando.value = false }
 }
 

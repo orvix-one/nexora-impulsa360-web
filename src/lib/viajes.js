@@ -43,10 +43,3 @@ export function opcionesMunicipio(municipios) {
     detalle: [m.departamento, m.plaza && m.plaza !== m.nombre ? `plaza ${m.plaza}` : ''].filter(Boolean).join(' · '),
   }))
 }
-
-/** @param {string} valor */
-export function fechaHoraBolivia(valor) {
-  return new Date(valor).toLocaleString('es-BO', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/La_Paz',
-  })
-}

@@ -1,20 +1,11 @@
 // @ts-check
 import { secondaryPhotoLabel } from '../../../shared/activationEditing.js'
 import { normalizeText } from '../../../shared/text.js'
+import { formatearFechaHoraConSegundos } from '../fechas.js'
 import { etiquetaCiudadActivacion, etiquetaOrigenZona } from '../plazas.js'
 
 /** @typedef {Record<string, any>} Fila */
 /** @typedef {{ key: string, label: string, value: any, image: boolean, fotoUrl: string }} CampoDetalle */
-
-const ZONA_BOLIVIA = 'America/La_Paz'
-const formatoFechaHora = new Intl.DateTimeFormat('es-BO', { dateStyle: 'short', timeStyle: 'medium', timeZone: ZONA_BOLIVIA })
-const formatoHora = new Intl.DateTimeFormat('es-BO', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
-  timeZone: ZONA_BOLIVIA,
-})
 
 const ETIQUETAS = {
   id: 'ID del registro',
@@ -75,25 +66,11 @@ export function esUrl(value) {
   return typeof value === 'string' && /^https?:\/\//i.test(value)
 }
 
-/** @param {any} value */
-export function formatearFechaHora(value) {
-  if (!value) return '-'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? String(value) : formatoFechaHora.format(date)
-}
-
-/** @param {any} value */
-export function formatearHora(value) {
-  if (!value) return '-'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '-' : formatoHora.format(date)
-}
-
 /** @param {any} value @param {string} key @returns {string} */
 export function formatearValor(value, key) {
   if (key === 'zona_fuente') return etiquetaOrigenZona(value)
   if (typeof value === 'boolean') return value ? 'Si' : 'No'
-  if (key.endsWith('_at') && value) return formatearFechaHora(value)
+  if (key.endsWith('_at') && value) return formatearFechaHoraConSegundos(value)
   if (key.includes('fecha')) {
     const fecha = normalizeText(value).match(/^(\d{4})-(\d{2})-(\d{2})/)
     if (fecha) return `${fecha[3]}/${fecha[2]}/${fecha[1]}`

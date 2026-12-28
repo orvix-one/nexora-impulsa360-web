@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
-import { notifyError, notifySuccess, notifyWarning } from '../lib/feedback'
+import { formatearFechaHora } from '../lib/fechas'
+import { getErrorMessage, notifyError, notifySuccess, notifyWarning } from '../lib/feedback'
 import { containsNormalized, contarRegistros } from '../../shared/text.js'
 
 const { isAdmin } = useAuth()
@@ -23,12 +24,6 @@ const busquedaUsuario = ref('')
 
 const filtroTexto = ref('')
 const filtroAlcance = ref('')
-
-const formatDateTime = new Intl.DateTimeFormat('es-BO', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'America/La_Paz',
-})
 
 const usuariosOrdenados = computed(() => {
   return [...usuarios.value].sort((a, b) => {
@@ -56,13 +51,6 @@ const notificacionesFiltradas = computed(() => {
   })
 })
 
-function getErrorMessage(error) {
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
-  return 'Se produjo un error inesperado.'
-}
-
 function getTargetLabel(item) {
   const audience = item.tipo_audiencia ?? (item.alcance === 'user' ? 'users' : 'all')
   if (audience === 'all') return 'Todos los usuarios activos'
@@ -89,16 +77,6 @@ function getMessagePreview(text) {
   }
 
   return `${normalized.slice(0, 107)}...`
-}
-
-function formatCreatedAt(value) {
-  if (!value) return '-'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return String(value)
-  }
-
-  return formatDateTime.format(date)
 }
 
 function resetForm() {
@@ -326,7 +304,7 @@ onMounted(async () => {
           </thead>
           <tbody>
             <tr v-for="item in notificacionesFiltradas" :key="item.id">
-              <td>{{ formatCreatedAt(item.created_at) }}</td>
+              <td>{{ formatearFechaHora(item.created_at) }}</td>
               <td>{{ item.titulo }}</td>
               <td>
                 <details class="notification-message-details">

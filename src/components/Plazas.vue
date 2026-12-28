@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
-import { notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation } from '../lib/feedback'
+import { getErrorMessage, notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation } from '../lib/feedback'
 import { filasPlazas, municipiosConvertibles } from '../lib/plazasYolopago'
 import SelectorBuscable from './SelectorBuscable.vue'
 
@@ -17,7 +17,6 @@ const conversion = ref(null)
 const filas = computed(() => filasPlazas(plazas.value, vinculos.value, municipios.value))
 const convertibles = computed(() => municipiosConvertibles(filas.value, vinculos.value, municipios.value))
 const elegido = computed(() => convertibles.value.find((m) => m.id === conversion.value?.municipio_id) ?? null)
-const mensaje = (error) => (error instanceof Error ? error.message : 'Error inesperado.')
 
 async function cargar() {
   cargando.value = true
@@ -26,7 +25,7 @@ async function cargar() {
     plazas.value = p.plazas ?? []
     municipios.value = m.municipios ?? []
     vinculos.value = v.vinculos ?? []
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { cargando.value = false }
 }
 
@@ -39,7 +38,7 @@ async function guardarNombre(fila) {
     await apiRequest(`/admin/plazas/${fila.id}`, { method: 'PATCH', body: { nombre: nombreEdicion.value.trim() } })
     editandoId.value = null
     await cargar(); notifySuccess('Plaza renombrada.')
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { procesando.value = false }
 }
 
@@ -48,7 +47,7 @@ async function cambiarEstado(fila) {
   try {
     await apiRequest(`/admin/plazas/${fila.id}`, { method: 'PATCH', body: { activa: !fila.activa } })
     await cargar(); notifySuccess(fila.activa ? 'Plaza desactivada.' : 'Plaza activada.')
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { procesando.value = false }
 }
 
@@ -60,7 +59,7 @@ async function elegirMunicipio(id) {
   try {
     const { activaciones } = await apiRequest(`/admin/municipios/${id}/conversion`)
     if (conversion.value?.municipio_id === id) conversion.value.activaciones = activaciones
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
 }
 
 async function convertir() {
@@ -78,7 +77,7 @@ async function convertir() {
     conversion.value = null
     await cargar()
     notifySuccess(`${resultado.plaza} ya es una plaza: ${resultado.activaciones} activaciones movidas.`)
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { procesando.value = false }
 }
 

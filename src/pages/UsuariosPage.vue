@@ -2,7 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
+import { formatearDiaMes } from '../lib/fechas'
 import {
+  getErrorMessage,
   notifyError,
   notifySuccess,
   notifyWarning,
@@ -77,9 +79,6 @@ const usuariosFiltrados = computed(() =>
   }),
 )
 
-function getErrorMessage(error) {
-  return error instanceof Error && error.message ? error.message : 'Se produjo un error inesperado.'
-}
 function plazaDe(usuario) {
   return usuario.plaza_nombre || usuario.plaza_base || usuario.plaza
 }
@@ -93,13 +92,6 @@ function liderPorEquipo(equipoId) {
   return equipo?.lider_actual_id
     ? (usuariosPorId.value[equipo.lider_actual_id]?.nombre ?? 'Líder asignado')
     : 'Sin líder vigente'
-}
-function fechaCorta(valor) {
-  return new Date(valor).toLocaleDateString('es-BO', {
-    day: '2-digit',
-    month: '2-digit',
-    timeZone: 'America/La_Paz',
-  })
 }
 
 async function cargarUsuarios() {
@@ -318,7 +310,7 @@ onMounted(cargarUsuarios)
                   @click.stop
                 >
                   De viaje · {{ usuario.viaje_vigente.destino }} hasta
-                  {{ fechaCorta(usuario.viaje_vigente.fin) }}
+                  {{ formatearDiaMes(usuario.viaje_vigente.fin) }}
                 </router-link>
                 <small
                   v-if="!estaActivo(usuario)"

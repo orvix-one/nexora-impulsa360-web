@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
-import { notifyError } from '../lib/feedback'
+import { formatearFechaHora } from '../lib/fechas'
+import { getErrorMessage, notifyError } from '../lib/feedback'
 import InfoTip from '../components/InfoTip.vue'
 
 const RESPALDO_VENCIDO_MS = 36 * 60 * 60 * 1000
@@ -59,10 +60,6 @@ function formatNumber(value) {
   return Number.isFinite(parsed) ? new Intl.NumberFormat('es-BO').format(parsed) : 'N/D'
 }
 
-function formatDateTime(value) {
-  return new Intl.DateTimeFormat('es-BO', { dateStyle: 'short', timeStyle: 'short' }).format(value)
-}
-
 function percentOf(bytes, limit) {
   const value = (Number(bytes) / Number(limit)) * 100
   return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0
@@ -83,7 +80,7 @@ async function cargarResumen() {
     summary.value = result.summary ?? null
     lastUpdated.value = new Date()
   } catch (error) {
-    accessError.value = error instanceof Error && error.message ? error.message : 'Se produjo un error inesperado.'
+    accessError.value = getErrorMessage(error)
     notifyError(accessError.value)
   } finally {
     loadingSummary.value = false
@@ -111,7 +108,7 @@ onMounted(() => {
         <button class="boton" :disabled="!isAdmin || loadingSummary" @click="cargarResumen">
           {{ loadingSummary ? 'Actualizando...' : 'Actualizar' }}
         </button>
-        <span v-if="lastUpdated" class="capacity-detail">Datos consultados: {{ formatDateTime(lastUpdated) }}</span>
+        <span v-if="lastUpdated" class="capacity-detail">Datos consultados: {{ formatearFechaHora(lastUpdated) }}</span>
       </div>
     </header>
 
@@ -134,7 +131,7 @@ onMounted(() => {
             Ultimo respaldo
             <InfoTip text="Cada madrugada se guarda una copia de la base de datos en Cloudflare y se conservan los ultimos 30 dias. Si dice Atrasado o Fallido, avisar a soporte." />
           </p>
-          <p class="capacity-value">{{ respaldo?.creado ? formatDateTime(new Date(respaldo.creado)) : 'N/D' }}</p>
+          <p class="capacity-value">{{ respaldo?.creado ? formatearFechaHora(respaldo.creado) : 'N/D' }}</p>
           <span class="capacity-source-badge" :class="{ 'capacity-source-alert': respaldoEstado.alerta }">{{ respaldoEstado.label }}</span>
           <p v-if="!respaldo?.ok && respaldo?.error" class="capacity-detail">{{ respaldo.error }}</p>
         </div>
@@ -186,7 +183,7 @@ onMounted(() => {
             <span class="capacity-legend-item capacity-legend-backups">Respaldos {{ formatBytes(summary.r2_backup_bytes) }}</span>
             <span class="capacity-legend-item">{{ formatFree(r2UsedBytes, summary.r2_limit_bytes) }}</span>
           </p>
-          <p v-if="summary.r2_measured_at" class="capacity-detail">Medido cada madrugada · ultima medicion {{ formatDateTime(new Date(summary.r2_measured_at)) }}</p>
+          <p v-if="summary.r2_measured_at" class="capacity-detail">Medido cada madrugada · ultima medicion {{ formatearFechaHora(summary.r2_measured_at) }}</p>
           <p v-else class="capacity-detail">{{ summary.r2_unavailable_reason || 'Sin datos de Cloudflare.' }}</p>
         </div>
       </section>

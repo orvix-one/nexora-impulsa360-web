@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { containsNormalized, contarRegistros } from '../../shared/text.js'
-import { notifyError, notifyInfo, notifySuccess } from '../lib/feedback'
+import { getErrorMessage, notifyError, notifyInfo, notifySuccess } from '../lib/feedback'
 import { deduplicarPlazas, mismaPlaza, nombreLegiblePlaza } from '../lib/plazas'
 import { neutralizeExportRow } from '../lib/exportSafety'
 import { logClientError } from '../lib/logging'
@@ -116,7 +116,7 @@ async function exportarImpulsadoresExcel() {
     notifySuccess(`Excel exportado con ${datos.length} impulsadores.`)
   } catch (error) {
     logClientError('impulsadores.export.excel', error)
-    notifyError(error instanceof Error ? error.message : 'No se pudo exportar el Excel.')
+    notifyError(getErrorMessage(error))
   } finally {
     exportandoExcel.value = false
   }

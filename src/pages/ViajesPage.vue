@@ -1,9 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
-import { notifyError, notifySuccess, notifyWarning, requestConfirmation } from '../lib/feedback'
+import { formatearFechaHora } from '../lib/fechas'
+import { getErrorMessage, notifyError, notifySuccess, notifyWarning, requestConfirmation } from '../lib/feedback'
 import {
-  activadoresElegibles, ESTADOS_VIAJE, etiquetaEstadoViaje, fechaHoraBolivia, filtrarViajes, opcionesMunicipio,
+  activadoresElegibles, ESTADOS_VIAJE, etiquetaEstadoViaje, filtrarViajes, opcionesMunicipio,
 } from '../lib/viajes'
 import { contarRegistros } from '../../shared/text.js'
 import SelectorActivadores from '../components/SelectorActivadores.vue'
@@ -22,12 +23,11 @@ const formulario = ref(formularioVacio())
 const visibles = computed(() => filtrarViajes(viajes.value, { estado: filtroEstado.value, texto: filtroTexto.value }))
 
 function formularioVacio() { return { activador_ids: [], municipio_id: null, inicio: '', fin: '', nota: '' } }
-function mensaje(error) { return error instanceof Error ? error.message : 'Error inesperado.' }
 
 async function cargarViajes() {
   cargando.value = true
   try { viajes.value = (await apiRequest('/admin/viajes')).viajes ?? [] }
-  catch (error) { notifyError(mensaje(error)) }
+  catch (error) { notifyError(getErrorMessage(error)) }
   finally { cargando.value = false }
 }
 
@@ -39,7 +39,7 @@ async function abrirNuevo() {
     const [usuarios, catalogo] = await Promise.all([apiRequest('/admin/users'), apiRequest('/admin/municipios')])
     activadores.value = activadoresElegibles(usuarios.users ?? [])
     municipios.value = opcionesMunicipio(catalogo.municipios ?? [])
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
 }
 
 async function guardar() {
@@ -57,7 +57,7 @@ async function guardar() {
     panelAbierto.value = false
     notifySuccess(form.activador_ids.length === 1 ? 'Viaje creado.' : `${form.activador_ids.length} viajes creados.`)
     await cargarViajes()
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
   finally { guardando.value = false }
 }
 
@@ -73,7 +73,7 @@ async function cancelar(viaje) {
     await apiRequest(`/admin/viajes/${viaje.id}/cancelar`, { method: 'POST' })
     notifySuccess('Viaje cancelado.')
     await cargarViajes()
-  } catch (error) { notifyError(mensaje(error)) }
+  } catch (error) { notifyError(getErrorMessage(error)) }
 }
 
 onMounted(cargarViajes)
@@ -108,8 +108,8 @@ onMounted(cargarViajes)
             <tr v-for="viaje in visibles" :key="viaje.id">
               <td>{{ viaje.activador || 'Sin nombre' }}<small v-if="viaje.nota" class="viaje-nota">{{ viaje.nota }}</small></td>
               <td>{{ viaje.destino }}</td>
-              <td>{{ fechaHoraBolivia(viaje.inicio) }}</td>
-              <td>{{ fechaHoraBolivia(viaje.fin) }}</td>
+              <td>{{ formatearFechaHora(viaje.inicio) }}</td>
+              <td>{{ formatearFechaHora(viaje.fin) }}</td>
               <td><span class="estado-etiqueta" :class="`viaje-${viaje.estado}`">{{ etiquetaEstadoViaje(viaje.estado) }}</span></td>
               <td>{{ viaje.activaciones }}</td>
               <td><button v-if="viaje.estado === 'en_curso' || viaje.estado === 'programado'" class="boton boton-eliminar boton-pequeno" @click="cancelar(viaje)">Cancelar</button></td>
