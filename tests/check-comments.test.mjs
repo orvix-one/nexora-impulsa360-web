@@ -23,3 +23,13 @@ test('reports comments in changed and new files, but not moved ones or other ext
     { file: 'server/a.js', text: '// Added' },
   ])
 })
+
+test('accepts JSDoc types that span several lines, and still reports prose after them', () => {
+  const lines = ['/**', ' * @param {{', ' *   db: Db,', ' *   options?: { limit: number },', ' * }} deps', ' * Explains the function.', ' */']
+  const expected = [{ file: 'server/b.js', text: '* Explains the function.' }]
+  assert.deepEqual(findAddedComments('', [{ file: 'server/b.js', content: lines.join('\n') }]), expected)
+
+  const diff = ['diff --git a/server/b.js b/server/b.js', '--- a/server/b.js', '+++ b/server/b.js', '@@ -1,5 +1,7 @@',
+    ...lines.map((line, i) => `${i === 3 || i === 5 ? '+' : ' '}${line}`)].join('\n')
+  assert.deepEqual(findAddedComments(diff), expected)
+})
