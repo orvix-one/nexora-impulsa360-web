@@ -124,16 +124,14 @@ test('POST /movil/fotos/subida signs an upload only for the caller\'s own path a
   }
 })
 
-test('POST /movil/fotos/subida asks the app to fall back to Supabase when R2 uploads are disabled', async () => {
-  for (const options of [{ r2: null }, { env: { ...ENV, R2_UPLOADS_ENABLED: 'false' } }]) {
-    const portal = await startApp(options)
-    try {
-      const response = await portal.request('POST', '/movil/fotos/subida', 'activador', { path: ownPath, size: 10 })
-      assert.equal(response.status, 409)
-      assert.equal((await response.json()).fallback, 'supabase')
-    } finally {
-      await portal.close()
-    }
+test('POST /movil/fotos/subida asks the app to fall back to Supabase when R2 is not configured', async () => {
+  const portal = await startApp({ r2: null })
+  try {
+    const response = await portal.request('POST', '/movil/fotos/subida', 'activador', { path: ownPath, size: 10 })
+    assert.equal(response.status, 409)
+    assert.equal((await response.json()).fallback, 'supabase')
+  } finally {
+    await portal.close()
   }
 })
 

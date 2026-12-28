@@ -35,7 +35,7 @@ const REQUEST_BODY_LIMIT = '1mb'
 
 /** @param {import('./dependencies.js').AppOptions} [options] */
 export function createAdminApiApp({ env = process.env, ...overrides } = {}) {
-  const { allowedOrigins, r2UploadsAllowed, ...config } = readConfig(env)
+  const { allowedOrigins, ...config } = readConfig(env)
   const adminSupabase = overrides.adminSupabase ?? createAdminClient(env)
   const r2 = overrides.r2 === undefined ? createR2Storage(env) : overrides.r2
 
@@ -56,7 +56,6 @@ export function createAdminApiApp({ env = process.env, ...overrides } = {}) {
     createUserSupabase: overrides.createUserSupabase ?? ((token) => createUserClient(env, token)),
     r2,
     r2Respaldos: overrides.r2Respaldos === undefined ? createR2BackupStorage(env) : overrides.r2Respaldos,
-    r2UploadsEnabled: Boolean(r2) && r2UploadsAllowed,
     fotoStorage: createFotoStorage({ adminSupabase, bucketName: config.activacionesBucket, r2 }),
     abrirFuenteRespaldo: overrides.abrirFuenteRespaldo ?? (() => abrirFuentePostgres(env.DB_URL)),
     cargarOpcionesOrganizacion: () => cargarOpcionesOrganizacion(adminSupabase),

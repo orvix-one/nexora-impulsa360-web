@@ -35,7 +35,6 @@ export function readConfig(env) {
       DEFAULT_ACTIVACIONES_BUCKET,
     evidenceSecret: env.EVIDENCE_LINK_SECRET,
     cronSecret: env.CRON_SECRET,
-    r2UploadsAllowed: normalizeText(env.R2_UPLOADS_ENABLED).toLowerCase() !== 'false',
     archiveRetentionDays: resolverRetencionDias(env.FOTOS_RETENCION_SUPABASE_DIAS),
     databaseLimitMb: env.ADMIN_DATABASE_LIMIT_MB,
   }

@@ -16,7 +16,7 @@ const MOVIL_READ_URL_TTL_SECONDS = 60 * 60
 const MOVIL_READ_MAX_VALUES = 20
 
 /** @param {import('express').Express} app @param {import('../dependencies.js').Dependencies} deps */
-export function registrarRutasMovil(app, { jsonError, authenticateMobile, createUserSupabase, fotoStorage, activacionesBucket, r2, r2UploadsEnabled }) {
+export function registrarRutasMovil(app, { jsonError, authenticateMobile, createUserSupabase, fotoStorage, activacionesBucket, r2 }) {
   // Public: the app checks it before login.
   app.get('/movil/version', (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300')
@@ -38,7 +38,7 @@ export function registrarRutasMovil(app, { jsonError, authenticateMobile, create
       jsonError(res, 400, 'Tamano de foto invalido (maximo 6 MB).')
       return
     }
-    if (!r2UploadsEnabled) {
+    if (!r2) {
       res.status(409).json({ error: 'Subida directa deshabilitada.', fallback: 'supabase' })
       return
     }

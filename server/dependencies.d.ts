@@ -17,7 +17,6 @@ export interface Dependencies {
   activacionesBucket: string
   r2: ReturnType<typeof createR2Storage>
   r2Respaldos: ReturnType<typeof createR2Storage>
-  r2UploadsEnabled: boolean
   abrirFuenteRespaldo: () => ReturnType<typeof abrirFuentePostgres>
   cronSecret: string | undefined
   archiveRetentionDays: number
