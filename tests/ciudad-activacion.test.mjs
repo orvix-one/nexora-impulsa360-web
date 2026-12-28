@@ -9,10 +9,10 @@ import {
 } from '../src/lib/plazas.js'
 import { fetchActivaciones } from '../server/activaciones/exportacion.js'
 import { COLUMNAS_EXCEL, generarExcel } from '../src/lib/reportes/excel.js'
+import { seccionesDetalle } from '../src/lib/activaciones/detalle.js'
 import { crearContexto } from '../src/lib/metrics/identidad.js'
 import { construirOpciones } from '../src/lib/metrics/filtros.js'
 
-const componentSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
 const identidadSource = readFileSync(new URL('../src/lib/metrics/identidad.js', import.meta.url), 'utf8')
 const cargaMetricasSource = readFileSync(new URL('../src/lib/metrics/carga.js', import.meta.url), 'utf8')
 const plazasSource = readFileSync(new URL('../src/lib/plazas.js', import.meta.url), 'utf8')
@@ -113,20 +113,11 @@ test('el Excel separa Ciudad (plaza) del municipio de Municipio', async () => {
 })
 
 test('el listado, el detalle y las exportaciones del portal usan la misma ciudad', () => {
-  const inicioHelper = componentSource.indexOf('function getCiudadActivacion(')
-  const finHelper = componentSource.indexOf('\n}', inicioHelper)
-  assert.match(componentSource.slice(inicioHelper, finHelper), /etiquetaCiudadActivacion\(activacion\)/)
-  assert.doesNotMatch(componentSource.slice(inicioHelper, finHelper), /plaza_efectiva_registro|ciudad_activacion \?\?/)
-
-  const detalle = componentSource.slice(
-    componentSource.indexOf('const seccionesDetalleConfig = ['),
-    componentSource.indexOf('\n]', componentSource.indexOf('const seccionesDetalleConfig = [')) + 2,
-  )
-  assert.match(detalle, /keys: \['fecha_activacion', 'impulsador', 'plaza_activacion', 'ciudad_activacion', 'zona_activacion', 'zona_fuente'\]/)
-  assert.match(detalle, /keys: \['plaza', 'plaza_base_registro'\]/)
-
-  assert.match(componentSource, /key === 'ciudad_activacion'\s*\?\s*etiquetaCiudadActivacion\(row\)/)
-  assert.match(componentSource, /filter\(\(key\) => key === 'ciudad_activacion' \|\| tieneValor\(row\[key\]\)/,
+  const fila = { ciudad_activacion: 'el_alto', plaza: 'La Paz', plaza_base_registro: 'La Paz', plaza_activacion: 'La Paz' }
+  const secciones = Object.fromEntries(seccionesDetalle(fila).map(({ title, fields }) => [title, fields]))
+  assert.equal(secciones['Datos generales'].find(({ key }) => key === 'ciudad_activacion').value, 'El Alto')
+  assert.deepEqual(secciones['Registro de origen'].map(({ key }) => key), ['plaza', 'plaza_base_registro'])
+  assert.equal(seccionesDetalle({ id: 'a1' })[0].fields[0].value, 'Sin ciudad registrada',
     'la ciudad vacía se muestra en el detalle en lugar de omitirse')
 
   const columnaMunicipio = COLUMNAS_EXCEL.find(([header]) => header === 'Municipio')[1]

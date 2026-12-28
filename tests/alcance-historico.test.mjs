@@ -4,6 +4,7 @@ import test from 'node:test'
 import { aplicarAlcance, expresionAlcanceLider } from '../server/alcance.js'
 import { esUuid } from '../shared/uuid.js'
 import { fetchActivaciones } from '../server/activaciones/exportacion.js'
+import { seccionesDetalle } from '../src/lib/activaciones/detalle.js'
 
 const lider = '10000000-0000-0000-0000-000000000001'
 const liderAjeno = '10000000-0000-0000-0000-000000000009'
@@ -226,22 +227,11 @@ test('el detalle de una activacion enriquece la fila con el correo del activador
   )
 })
 
-const tableSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
-
 test('el detalle muestra Correo del activador en lugar de ID del usuario', () => {
-  const secciones = tableSource.slice(
-    tableSource.indexOf('const seccionesDetalleConfig = ['),
-    tableSource.indexOf('\n]', tableSource.indexOf('const seccionesDetalleConfig = [')) + 2,
-  )
-  const tecnica = secciones.match(/Informacion tecnica del registro', keys: \[([^\]]*)\]/)?.[1] ?? ''
-  assert.match(tecnica, /usuario_email/)
-  assert.doesNotMatch(tecnica, /usuario_id/, 'el identificador crudo sale del bloque tecnico')
-  assert.match(tableSource, /usuario_email: 'Correo del activador'/)
-  assert.match(
-    tableSource,
-    /tieneValor\(row\.usuario_email\) \? new Set\(\['usuario_id'\]\)/,
-    'si no hay correo, el ID del usuario queda como unico identificador visible',
-  )
+  const tecnicos = (fila) => seccionesDetalle(fila).at(-1).fields.map(({ label }) => label)
+  assert.deepEqual(tecnicos({ id: 'a1', usuario_id: 'u1', usuario_email: 'ana@test.bo' }), ['ID del registro', 'Correo del activador'])
+  assert.deepEqual(tecnicos({ id: 'a1', usuario_id: 'u1' }), ['ID del registro', 'ID del usuario'],
+    'si no hay correo, el ID del usuario queda como unico identificador visible')
 })
 
 const metricsSource = readFileSync(new URL('../src/lib/metrics/identidad.js', import.meta.url), 'utf8')

@@ -2,12 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { COLUMNAS_EXCEL } from '../src/lib/reportes/excel.js'
+import { seccionesDetalle } from '../src/lib/activaciones/detalle.js'
 import { ACTIVATION_EDITABLE_FIELDS } from '../server/activaciones/rules.js'
 
-const componentSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
 const serverSource = readFileSync(new URL('../server/activaciones/routes.js', import.meta.url), 'utf8')
-
-const seccionesDetalle = componentSource.match(/const seccionesDetalleConfig = \[([\s\S]*?)\n\]/)?.[1] ?? ''
 
 test('el Excel agrega Créditos y Remesas tras las columnas de error', () => {
   const headers = COLUMNAS_EXCEL.map(([header]) => header)
@@ -18,8 +16,9 @@ test('el Excel agrega Créditos y Remesas tras las columnas de error', () => {
 })
 
 test('el detalle muestra creditos y remesas de forma explícita y sin duplicados', () => {
-  assert.match(seccionesDetalle, /'creditos',\s*'remesas'/)
-  assert.match(componentSource, /siempreVisibles\.has\(key\) \? row\[key\] === true/)
+  const campos = seccionesDetalle({ id: 'a1', creditos: true, remesas: null }).flatMap(({ fields }) => fields)
+  const valores = (key) => campos.filter((campo) => campo.key === key).map(({ value }) => value)
+  assert.deepEqual([valores('creditos'), valores('remesas')], [[true], [false]])
 })
 
 test('PATCH permite editar creditos y remesas como booleanos con elegibilidad', () => {
@@ -28,5 +27,4 @@ test('PATCH permite editar creditos y remesas como booleanos con elegibilidad', 
   assert.match(serverSource, /'creditos', 'remesas'/)
   assert.match(serverSource, /isCreditosEligible/)
   assert.match(serverSource, /isRemesasEligible/)
-  assert.match(componentSource, /'creditos', 'remesas'/)
 })

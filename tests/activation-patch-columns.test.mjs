@@ -2,77 +2,78 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { ACTIVATION_EDITABLE_FIELDS } from '../server/activaciones/rules.js'
+import { columnaNombreComercial, construirCambios, crearFormulario, validarEdicion, validarFoto } from '../src/lib/activaciones/edicion.js'
 
 const serverSource = readFileSync(new URL('../server/activaciones/routes.js', import.meta.url), 'utf8')
-const componentSource = readFileSync(new URL('../src/components/ActivacionesTable.vue', import.meta.url), 'utf8')
 
-test('PATCH permite observaciones, creditos y remesas pero no tipo_grupo', () => {
-  const allowlist = [...ACTIVATION_EDITABLE_FIELDS].map((campo) => `'${campo}'`).join(',')
-  const changesBuilder = componentSource.match(/function construirCambiosEdicion\(\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
+const TIENDA = {
+  id: 'a1',
+  categoria: 'tienda_barrio',
+  tipo_activacion: 'comercio',
+  tamano_tienda: 'Mediana',
+  tipo_tienda: 'mediana',
+  nombre_comercio: 'Tienda Ana',
+  nombres_cliente: null,
+  apellidos_cliente: null,
+  ci_cliente: null,
+  ciudad_activacion: 'la_paz',
+  observaciones: null,
+}
 
-  assert.match(allowlist, /['"]observaciones['"]/)
-  assert.match(allowlist, /['"]creditos['"]/)
-  assert.match(allowlist, /['"]remesas['"]/)
-  assert.doesNotMatch(allowlist, /['"]tipo_grupo['"]/)
-  assert.match(changesBuilder, /observaciones/)
-  assert.match(changesBuilder, /'creditos', 'remesas'/)
-  assert.doesNotMatch(changesBuilder, /changes\[.*tipo_grupo|tipo_grupo\s*:/)
+function cambiosDe(fila, edicion) {
+  const inicial = crearFormulario(fila)
+  return construirCambios({ ...inicial, ...edicion }, inicial, fila)
+}
+
+test('PATCH permite observaciones, creditos, remesas e identidad, pero no tipo_grupo', () => {
+  for (const campo of ['observaciones', 'creditos', 'remesas', 'nombres_cliente', 'apellidos_cliente', 'ci_cliente']) {
+    assert.ok(ACTIVATION_EDITABLE_FIELDS.has(campo), campo)
+  }
+  assert.ok(!ACTIVATION_EDITABLE_FIELDS.has('tipo_grupo'))
 })
 
-test('la categoría se transporta solo como metadato de validación', () => {
-  assert.match(componentSource, /categoriaActivacion:\s*formularioEdicion\.value\.tipo_grupo/)
-  assert.match(serverSource, /const activationCategory = normalizeText\(req\.body\?\.categoriaActivacion\)/)
+test('sin ediciones no se envía nada, aunque la fila tenga clasificación ajena a su categoría', () => {
+  assert.deepEqual(cambiosDe(TIENDA, {}), {})
+  assert.deepEqual(cambiosDe({ ...TIENDA, categoria: 'transeunte', tipo_activacion: 'transeunte', rubro_comercio: 'Otro' }, {}), {})
 })
 
-test('construirCambiosEdicion normaliza el snapshot inicial para no enviar clasificación ajena', () => {
-  const changesBuilder = componentSource.match(/function construirCambiosEdicion\(\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
-  assert.match(changesBuilder, /const form = normalizeActivationClassification\(formularioEdicion\.value, activacionSeleccionada\.value\)/)
-  assert.match(changesBuilder, /const initial = normalizeActivationClassification\(formularioEdicionInicial\.value, activacionSeleccionada\.value\)/)
+test('el PATCH solo lleva los campos modificados, y todos son editables', () => {
+  const cambios = cambiosDe(TIENDA, { apellidos_cliente: 'Rojas', ci_cliente: '123', observaciones: 'ok', remesas: true })
+  assert.deepEqual(cambios, { apellidos_cliente: 'Rojas', ci_cliente: '123', observaciones: 'ok', remesas: true })
+  for (const campo of Object.keys(cambios)) assert.ok(ACTIVATION_EDITABLE_FIELDS.has(campo), campo)
 })
 
 test('identidad y nombre comercial usan columnas independientes', () => {
-  assert.match(componentSource, /const nombreComercialKey = computed/)
-  assert.match(componentSource, /\['nombre_comercio', 'comercio', 'cliente'\]/)
-  assert.doesNotMatch(componentSource, /\['nombre_comercio', 'comercio', 'cliente', 'nombres_cliente'\]/)
-  assert.match(componentSource, /nombres_cliente: row\.nombres_cliente \?\? ''/)
-  assert.match(componentSource, /apellidos_cliente: row\.apellidos_cliente \?\? ''/)
-  assert.match(componentSource, /ci_cliente: row\.ci_cliente \?\? ''/)
-  assert.match(componentSource, /v-model="formularioEdicion\.nombre_comercial"/)
-  assert.match(componentSource, /v-model="formularioEdicion\.nombres_cliente"/)
-  assert.match(componentSource, /v-model="formularioEdicion\.apellidos_cliente"/)
-  assert.match(componentSource, /v-model="formularioEdicion\.ci_cliente"/)
-  assert.doesNotMatch(componentSource, /v-model="formularioEdicion\.nombre"/)
-  assert.match(componentSource, /setIfChanged\(nombreComercialKey\.value, form\.nombre_comercial\)/)
-  assert.match(componentSource, /setIfChanged\('nombres_cliente', form\.nombres_cliente\)/)
-})
-
-test('nombres, apellidos y CI son editables e inicializados con null/valores reales', () => {
-  const allowlist = [...ACTIVATION_EDITABLE_FIELDS].map((campo) => `'${campo}'`).join(',')
-  assert.match(allowlist, /['"]nombres_cliente['"]/)
-  assert.match(allowlist, /['"]apellidos_cliente['"]/)
-  assert.match(allowlist, /['"]ci_cliente['"]/)
-  assert.match(componentSource, /apellidos_cliente: row\.apellidos_cliente \?\? ''/)
-  assert.match(componentSource, /ci_cliente: row\.ci_cliente \?\? ''/)
-  assert.match(componentSource, /formularioEdicion\.apellidos_cliente/)
-  assert.match(componentSource, /formularioEdicion\.ci_cliente/)
-})
-
-test('el diff solo agrega al PATCH los campos modificados', () => {
-  const changesBuilder = componentSource.match(/function construirCambiosEdicion\(\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
-  assert.match(changesBuilder, /const changes = \{\}/)
-  assert.match(changesBuilder, /if \(value !== initial\[key\]\) changes\[key\] = value/)
-  assert.match(changesBuilder, /setIfChanged\('apellidos_cliente'/)
-  assert.match(changesBuilder, /setIfChanged\('ci_cliente'/)
+  assert.equal(columnaNombreComercial({ comercio: null, cliente: 'Ana' }), 'cliente')
+  assert.equal(columnaNombreComercial({ comercio: null }), 'comercio')
+  assert.equal(columnaNombreComercial({ nombres_cliente: 'Ana' }), null)
+  assert.deepEqual(cambiosDe(TIENDA, { nombre_comercial: 'Tienda Eva', nombres_cliente: 'Eva' }),
+    { nombre_comercio: 'Tienda Eva', nombres_cliente: 'Eva' })
 })
 
 test('tipo_tienda solo se sincroniza y envía si cambió el tamaño', () => {
-  const changesBuilder = componentSource.match(/function construirCambiosEdicion\(\) \{([\s\S]*?)\n\}/)?.[1] ?? ''
-  assert.match(changesBuilder, /const sizeChanged = form\.tamano_tienda !== initial\.tamano_tienda/)
-  assert.match(changesBuilder, /form\.tipo_grupo === 'tienda_barrio' && sizeChanged/)
-  assert.match(changesBuilder, /if \(!sizeChanged\) \{[\s\S]*?delete changes\.tipo_tienda[\s\S]*?delete changes\.tamano_tienda/)
+  const conTamano = cambiosDe(TIENDA, { tamano_tienda: 'Grande' })
+  assert.deepEqual([conTamano.tamano_tienda, conTamano.tipo_tienda], ['Grande', 'Grande'])
+  const soloSubtipo = cambiosDe(TIENDA, { tipo_activacion: 'limbo' })
+  assert.equal(soloSubtipo.tipo_activacion, 'limbo')
+  assert.ok(!('tamano_tienda' in soloSubtipo) && !('tipo_tienda' in soloSubtipo))
 })
 
-test('el PATCH usa la validación de clasificación corregida', () => {
+test('la edición exige motivo y valida contacto, error y foto', () => {
+  const validar = (edicion, motivo = 'corrección') => validarEdicion({ ...crearFormulario(TIENDA), ...edicion }, motivo, TIENDA)
+  assert.equal(validar({}), null)
+  assert.match(validar({}, ' '), /motivo/)
+  assert.match(validar({ email_cliente: 'ana@' }), /correo/)
+  assert.match(validar({ telefono_cliente: 'abc' }), /telefono/)
+  assert.match(validar({ hubo_error: true }), /tipo de error/)
+  assert.match(validar({ hubo_error: true, tipo_error: 'Otro' }), /Describe/)
+  assert.equal(validarFoto({ type: 'image/png', size: 10 }), null)
+  assert.match(validarFoto({ type: 'application/pdf', size: 10 }), /JPEG/)
+  assert.match(validarFoto({ type: 'image/png', size: 11 * 1024 * 1024 }), /10 MB/)
+})
+
+test('el servidor valida la categoría como metadato y usa la clasificación corregida', () => {
+  assert.match(serverSource, /const activationCategory = normalizeText\(req\.body\?\.categoriaActivacion\)/)
   assert.match(serverSource, /import \{[\s\S]*?validateActivationClassification,?[\s\S]*?\} from '(\.\.\/)+shared\/activationEditing\.js'/)
   assert.match(serverSource, /Object\.assign\(updatePayload, activationClassificationUpdate\(normalizedClassification\)\)/)
 })

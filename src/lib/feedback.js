@@ -28,6 +28,10 @@ function removeToastTimer(toastId) {
   }
 }
 
+export function getErrorMessage(error) {
+  return error instanceof Error && error.message ? error.message : 'Se produjo un error inesperado.'
+}
+
 export function dismissToast(toastId) {
   removeToastTimer(toastId)
   feedbackState.toasts = feedbackState.toasts.filter((toast) => toast.id !== toastId)

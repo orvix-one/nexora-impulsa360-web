@@ -35,3 +35,25 @@ export async function fetchTerritorio() {
   const [{ plazas }, { municipios }] = await Promise.all([apiRequest('/portal/plazas'), apiRequest('/portal/municipios')])
   return { plazas: plazas ?? [], municipios: municipios ?? [] }
 }
+
+const rutaAdmin = (id) => `/admin/activaciones/${encodeURIComponent(id)}`
+
+export async function actualizarActivacion(id, { cambios, motivo, categoria }) {
+  const payload = await apiRequest(rutaAdmin(id), {
+    method: 'PATCH',
+    body: { changes: cambios, motivoEdicion: motivo.trim(), categoriaActivacion: categoria },
+  })
+  return payload.activation
+}
+
+export function reemplazarFotoActivacion(id, tipo, archivo) {
+  return apiRequest(`${rutaAdmin(id)}/fotos/${tipo}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': archivo.type },
+    body: archivo,
+  })
+}
+
+export function eliminarActivacion(id, password) {
+  return apiRequest(rutaAdmin(id), { method: 'DELETE', body: { password } })
+}
