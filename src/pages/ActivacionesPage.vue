@@ -1,16 +1,21 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ActivacionesTable from '../components/ActivacionesTable.vue'
 import { fetchActivacionesPagina } from '../lib/activacionesService'
+import { filtrosAQuery, filtrosDesdeQuery, mismosFiltros } from '../lib/filtrosActivaciones'
 import { logClientError } from '../lib/logging'
 import { contarRegistros } from '../../shared/text.js'
 
 const PAGE_SIZE = 50
+const route = useRoute()
+const router = useRouter()
+const rutaPropia = route.path
 
 const activaciones = ref([])
 const total = ref(0)
 const page = ref(1)
-const filtros = ref({})
+const filtros = ref(filtrosDesdeQuery(route.query))
 const loading = ref(true)
 const errorMsg = ref(null)
 let solicitud = 0
@@ -44,18 +49,31 @@ async function cargar({ silencioso = false } = {}) {
   }
 }
 
-function onFiltrar(nuevosFiltros) {
+function aplicarFiltros(nuevosFiltros) {
+  if (mismosFiltros(nuevosFiltros, filtros.value)) return false
   filtros.value = nuevosFiltros
   page.value = 1
   cargar()
+  return true
 }
+
+function onFiltrar(nuevosFiltros) {
+  if (aplicarFiltros(nuevosFiltros)) router.replace({ query: filtrosAQuery(nuevosFiltros) })
+}
+
+watch(
+  () => route.query,
+  (query) => {
+    if (route.path === rutaPropia) aplicarFiltros(filtrosDesdeQuery(query))
+  },
+)
 
 function onCambiarPagina(nuevaPagina) {
   page.value = nuevaPagina
   cargar()
 }
 
-onMounted(cargar)
+onMounted(() => cargar())
 </script>
 
 <template>
@@ -78,6 +96,7 @@ onMounted(cargar)
       <p v-if="errorMsg" class="mensaje-error">{{ errorMsg }}</p>
       <ActivacionesTable
         :activaciones="activaciones"
+        :filtros="filtros"
         :total="total"
         :page="page"
         :page-size="PAGE_SIZE"

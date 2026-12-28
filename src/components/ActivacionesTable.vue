@@ -2,6 +2,7 @@
 import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { apiRequest, apiUrl } from '../lib/api'
 import { fetchActivacionDetalle, fetchActivacionesExportacion, fetchTerritorio } from '../lib/activacionesService'
+import { mismosFiltros } from '../lib/filtrosActivaciones'
 import { municipioPorEtiqueta, opcionesMunicipio } from '../lib/filtrosTerritorio'
 import {
   notifyError,
@@ -38,6 +39,7 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  filtros: { type: Object, required: true },
   total: { type: Number, default: 0 },
   page: { type: Number, default: 1 },
   pageSize: { type: Number, default: 50 },
@@ -58,13 +60,13 @@ const boliviaTimeFormatter = new Intl.DateTimeFormat('es-BO', {
   timeZone: 'America/La_Paz',
 })
 
-const filtroPlaza = ref('')
+const filtroPlaza = ref(props.filtros.plaza)
 const filtroMunicipioTexto = ref('')
 const plazas = ref([])
 const municipiosCatalogo = ref([])
-const filtroImpulsador = ref('')
-const filtroFechaDesde = ref('')
-const filtroFechaHasta = ref('')
+const filtroImpulsador = ref(props.filtros.impulsador)
+const filtroFechaDesde = ref(props.filtros.fechaDesde)
+const filtroFechaHasta = ref(props.filtros.fechaHasta)
 const exportandoExcel = ref(false)
 const deletingActivationId = ref(null)
 const activacionSeleccionada = ref(null)
@@ -103,14 +105,23 @@ const rangoVisible = computed(() => {
 })
 
 const opcionesMunicipioVisibles = computed(() => opcionesMunicipio(municipiosCatalogo.value, filtroPlaza.value))
-const filtroMunicipio = computed(() => municipioPorEtiqueta(opcionesMunicipioVisibles.value, filtroMunicipioTexto.value))
+const filtroMunicipio = computed(() =>
+  municipiosCatalogo.value.length
+    ? municipioPorEtiqueta(opcionesMunicipioVisibles.value, filtroMunicipioTexto.value)
+    : props.filtros.municipio,
+)
 const municipioNoReconocido = computed(() => Boolean(filtroMunicipioTexto.value.trim()) && !filtroMunicipio.value)
+
+function mostrarMunicipio(id) {
+  filtroMunicipioTexto.value = opcionesMunicipioVisibles.value.find((opcion) => opcion.id === id)?.etiqueta ?? ''
+}
 
 onMounted(async () => {
   try {
     const territorio = await fetchTerritorio()
     plazas.value = territorio.plazas
     municipiosCatalogo.value = territorio.municipios
+    if (!filtroMunicipioTexto.value) mostrarMunicipio(props.filtros.municipio)
   } catch (error) {
     logClientError('activaciones.territorio', error)
   }
@@ -129,6 +140,18 @@ function filtrosActuales() {
     fechaHasta: filtroFechaHasta.value,
   }
 }
+
+watch(
+  () => props.filtros,
+  (filtros) => {
+    if (mismosFiltros(filtros, filtrosActuales())) return
+    filtroPlaza.value = filtros.plaza
+    filtroImpulsador.value = filtros.impulsador
+    filtroFechaDesde.value = filtros.fechaDesde
+    filtroFechaHasta.value = filtros.fechaHasta
+    mostrarMunicipio(filtros.municipio)
+  },
+)
 
 let temporizadorFiltros = null
 watch([filtroPlaza, filtroMunicipio, filtroImpulsador, filtroFechaDesde, filtroFechaHasta], () => {
