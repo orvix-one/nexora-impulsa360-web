@@ -1,4 +1,8 @@
 <script setup>
+import { Badge } from '@/ui/badge'
+import { Button } from '@/ui/button'
+import { PageHeader } from '@/ui/page-header'
+import { Skeleton } from '@/ui/skeleton'
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
@@ -16,7 +20,9 @@ const lastUpdated = ref(null)
 
 const capacidad = computed(() => summary.value?.capacidad ?? null)
 const hasR2Usage = computed(() => isNonNegative(summary.value?.r2_used_bytes))
-const r2UsedBytes = computed(() => sumBytes([summary.value?.r2_used_bytes, summary.value?.r2_backup_bytes]))
+const r2UsedBytes = computed(() =>
+  sumBytes([summary.value?.r2_used_bytes, summary.value?.r2_backup_bytes]),
+)
 const limiteLabel = computed(() => {
   const { limite, bytes_por_foto: bytesPorFoto } = capacidad.value ?? {}
   if (!limite) return 'Sin datos suficientes.'
@@ -34,7 +40,9 @@ const respaldoEstado = computed(() => {
 })
 
 function isNonNegative(value) {
-  return value !== null && value !== undefined && Number.isFinite(Number(value)) && Number(value) >= 0
+  return (
+    value !== null && value !== undefined && Number.isFinite(Number(value)) && Number(value) >= 0
+  )
 }
 
 function sumBytes(values) {
@@ -48,7 +56,9 @@ function formatBytes(bytes) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
   const unitIndex = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1)
   const normalized = value / 1024 ** unitIndex
-  return unitIndex === 0 ? `${Math.round(normalized)} B` : `${normalized.toFixed(1)} ${units[unitIndex]}`
+  return unitIndex === 0
+    ? `${Math.round(normalized)} B`
+    : `${normalized.toFixed(1)} ${units[unitIndex]}`
 }
 
 function formatFree(used, limit) {
@@ -97,161 +107,140 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="view-page">
-    <header class="view-header">
-      <p class="view-kicker">Infraestructura</p>
-      <h1 class="view-title">Espacio y respaldos</h1>
-      <p class="view-description">
-        Supabase guarda los datos. Cloudflare guarda las fotos y los respaldos diarios.
-      </p>
-      <div class="capacity-toolbar">
-        <button class="boton" :disabled="!isAdmin || loadingSummary" @click="cargarResumen">
-          {{ loadingSummary ? 'Actualizando...' : 'Actualizar' }}
-        </button>
-        <span v-if="lastUpdated" class="capacity-detail">Datos consultados: {{ formatearFechaHora(lastUpdated) }}</span>
-      </div>
-    </header>
+  <section class="grid gap-4">
+    <PageHeader
+      titulo="Infraestructura"
+      descripcion="Supabase guarda los datos. Cloudflare guarda las fotos y los respaldos diarios."
+    >
+      <Button variant="outline" :disabled="!isAdmin || loadingSummary" @click="cargarResumen">
+        {{ loadingSummary ? 'Actualizando...' : 'Actualizar' }}
+      </Button>
+    </PageHeader>
 
     <p v-if="accessError" class="mensaje-error">{{ accessError }}</p>
-    <p v-else-if="!summary" class="panel-empty">{{ loadingSummary ? 'Cargando...' : 'No hay datos de infraestructura disponibles.' }}</p>
+    <Skeleton v-else-if="!summary && loadingSummary" class="h-48 w-full" />
+    <p v-else-if="!summary" class="panel-empty">No hay datos de infraestructura disponibles.</p>
 
     <template v-if="summary">
-      <div class="capacity-grid capacity-kpis">
-        <div class="capacity-card">
-          <p class="capacity-label">
-            Activaciones que aun caben
-            <InfoTip text="Cuantas activaciones con foto se pueden registrar antes de llenar el primer limite gratuito, al ritmo actual." />
-          </p>
-          <p class="capacity-value">{{ capacidad?.activaciones_restantes == null ? 'N/D' : formatNumber(capacidad.activaciones_restantes) }}</p>
-          <p class="capacity-detail">{{ limiteLabel }}</p>
-        </div>
-
-        <div class="capacity-card">
-          <p class="capacity-label">
-            Ultimo respaldo
-            <InfoTip text="Cada madrugada se guarda una copia de la base de datos en Cloudflare y se conservan los ultimos 30 dias. Si dice Atrasado o Fallido, avisar a soporte." />
-          </p>
-          <p class="capacity-value">{{ respaldo?.creado ? formatearFechaHora(respaldo.creado) : 'N/D' }}</p>
-          <span class="capacity-source-badge" :class="{ 'capacity-source-alert': respaldoEstado.alerta }">{{ respaldoEstado.label }}</span>
-          <p v-if="!respaldo?.ok && respaldo?.error" class="capacity-detail">{{ respaldo.error }}</p>
-        </div>
-      </div>
-
-      <section class="panel-card capacity-provider capacity-provider-supabase">
-        <header class="capacity-provider-header">
-          <span class="capacity-provider-mark">Supabase</span>
-          <h2 class="capacity-provider-title">
-            Base de datos
-            <InfoTip text="Activaciones, usuarios e inicio de sesion. Plan gratuito: si el limite se llena, la app deja de funcionar con normalidad." />
+      <div class="grid gap-4 md:grid-cols-2">
+        <article class="grid content-start gap-2 rounded-md border p-4">
+          <h2 class="flex items-center gap-1 text-sm font-medium text-muted-foreground">
+            Activaciones que aún caben
+            <InfoTip
+              text="Cuantas activaciones con foto se pueden registrar antes de llenar el primer limite gratuito, al ritmo actual."
+            />
           </h2>
-        </header>
+          <p class="text-2xl font-semibold tabular-nums">
+            {{
+              capacidad?.activaciones_restantes == null
+                ? 'N/D'
+                : formatNumber(capacidad.activaciones_restantes)
+            }}
+          </p>
+          <p class="text-sm text-muted-foreground">{{ limiteLabel }}</p>
+        </article>
 
-        <div class="capacity-meter-block">
+        <article class="grid content-start gap-2 rounded-md border p-4">
+          <h2 class="flex items-center gap-1 text-sm font-medium text-muted-foreground">
+            Último respaldo
+            <InfoTip
+              text="Cada madrugada se guarda una copia de la base de datos en Cloudflare y se conservan los ultimos 30 dias. Si dice Atrasado o Fallido, avisar a soporte."
+            />
+          </h2>
+          <p class="text-2xl font-semibold tabular-nums">
+            {{ respaldo?.creado ? formatearFechaHora(respaldo.creado) : 'N/D' }}
+          </p>
+          <Badge :variant="respaldoEstado.alerta ? 'destructive' : 'success'">
+            {{ respaldoEstado.label }}
+          </Badge>
+          <p v-if="!respaldo?.ok && respaldo?.error" class="text-sm text-muted-foreground">
+            {{ respaldo.error }}
+          </p>
+        </article>
+
+        <article class="grid content-start gap-3 rounded-md border p-4">
+          <header>
+            <h2 class="flex items-center gap-1 text-base font-semibold">
+              Base de datos
+              <InfoTip
+                text="Activaciones, usuarios e inicio de sesion. Plan gratuito: si el limite se llena, la app deja de funcionar con normalidad."
+              />
+            </h2>
+            <p class="text-sm text-muted-foreground">Supabase</p>
+          </header>
           <div class="capacity-meter">
             <span
               :class="`capacity-meter-${meterTone(summary.database_size_bytes, summary.database_limit_bytes)}`"
-              :style="{ width: `${percentOf(summary.database_size_bytes, summary.database_limit_bytes)}%` }"
+              :style="{
+                width: `${percentOf(summary.database_size_bytes, summary.database_limit_bytes)}%`,
+              }"
             ></span>
           </div>
-          <p class="capacity-detail">
+          <p class="text-sm text-muted-foreground">
             {{ formatBytes(summary.database_size_bytes) }} usados ·
             {{ formatFree(summary.database_size_bytes, summary.database_limit_bytes) }}
           </p>
-        </div>
+          <p v-if="summary.storage_used_bytes > 0" class="text-sm text-muted-foreground">
+            Hay {{ formatBytes(summary.storage_used_bytes) }} en fotos esperando pasar a Cloudflare.
+            Pasan solas en unos dias; si el aviso sigue, avisar a soporte.
+          </p>
+        </article>
 
-        <p v-if="summary.storage_used_bytes > 0" class="capacity-detail">
-          Hay {{ formatBytes(summary.storage_used_bytes) }} en fotos esperando pasar a Cloudflare. Pasan solas en unos dias; si el aviso sigue, avisar a soporte.
-        </p>
-      </section>
-
-      <section class="panel-card capacity-provider capacity-provider-cloudflare">
-        <header class="capacity-provider-header">
-          <span class="capacity-provider-mark">Cloudflare R2</span>
-          <h2 class="capacity-provider-title">
-            Archivo de fotos y respaldos
-            <InfoTip text="Los primeros 10 GB son gratis y ver o descargar fotos no tiene costo. Si se supera, no se bloquea nada: solo se cobran centavos de dolar por GB al mes." />
-          </h2>
-        </header>
-
-        <div class="capacity-meter-block">
+        <article class="grid content-start gap-3 rounded-md border p-4">
+          <header>
+            <h2 class="flex items-center gap-1 text-base font-semibold">
+              Fotos y respaldos
+              <InfoTip
+                text="Los primeros 10 GB son gratis y ver o descargar fotos no tiene costo. Si se supera, no se bloquea nada: solo se cobran centavos de dolar por GB al mes."
+              />
+            </h2>
+            <p class="text-sm text-muted-foreground">Cloudflare R2</p>
+          </header>
           <div class="capacity-meter">
-            <span class="capacity-meter-photos" :style="{ width: `${percentOf(summary.r2_used_bytes, summary.r2_limit_bytes)}%` }"></span>
-            <span class="capacity-meter-backups" :style="{ width: `${percentOf(summary.r2_backup_bytes, summary.r2_limit_bytes)}%` }"></span>
+            <span
+              class="capacity-meter-photos"
+              :style="{ width: `${percentOf(summary.r2_used_bytes, summary.r2_limit_bytes)}%` }"
+            ></span>
+            <span
+              class="capacity-meter-backups"
+              :style="{ width: `${percentOf(summary.r2_backup_bytes, summary.r2_limit_bytes)}%` }"
+            ></span>
           </div>
           <p v-if="hasR2Usage" class="capacity-legend">
-            <span class="capacity-legend-item capacity-legend-photos">Fotos {{ formatBytes(summary.r2_used_bytes) }} · {{ formatNumber(summary.r2_objects_count) }} archivos</span>
-            <span class="capacity-legend-item capacity-legend-backups">Respaldos {{ formatBytes(summary.r2_backup_bytes) }}</span>
-            <span class="capacity-legend-item">{{ formatFree(r2UsedBytes, summary.r2_limit_bytes) }}</span>
+            <span class="capacity-legend-item capacity-legend-photos"
+              >Fotos {{ formatBytes(summary.r2_used_bytes) }} ·
+              {{ formatNumber(summary.r2_objects_count) }} archivos</span
+            >
+            <span class="capacity-legend-item capacity-legend-backups"
+              >Respaldos {{ formatBytes(summary.r2_backup_bytes) }}</span
+            >
+            <span class="capacity-legend-item">{{
+              formatFree(r2UsedBytes, summary.r2_limit_bytes)
+            }}</span>
           </p>
-          <p v-if="summary.r2_measured_at" class="capacity-detail">Medido cada madrugada · ultima medicion {{ formatearFechaHora(summary.r2_measured_at) }}</p>
-          <p v-else class="capacity-detail">{{ summary.r2_unavailable_reason || 'Sin datos de Cloudflare.' }}</p>
-        </div>
-      </section>
+          <p class="text-sm text-muted-foreground">
+            {{
+              summary.r2_measured_at
+                ? `Medido cada madrugada · última medición ${formatearFechaHora(summary.r2_measured_at)}`
+                : summary.r2_unavailable_reason || 'Sin datos de Cloudflare.'
+            }}
+          </p>
+        </article>
+      </div>
+      <p v-if="lastUpdated" class="text-xs text-muted-foreground">
+        Datos consultados: {{ formatearFechaHora(lastUpdated) }}
+      </p>
     </template>
   </section>
 </template>
 
 <style scoped>
-.capacity-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-top: 0.5rem;
-}
-
-.capacity-kpis {
-  margin-bottom: 0.85rem;
-}
-
-.capacity-provider {
-  display: grid;
-  gap: 0.9rem;
-  border-left: 4px solid var(--provider-color, var(--ru-border));
-}
-
-.capacity-provider-supabase { --provider-color: #3ecf8e; }
-.capacity-provider-cloudflare { --provider-color: #f38020; }
-
-.capacity-provider-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.capacity-provider-mark {
-  border-radius: 8px;
-  padding: 0.3rem 0.6rem;
-  background: var(--provider-color);
-  color: #0d1b2a;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.capacity-provider-title {
-  margin: 0;
-  color: var(--ru-ink);
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.capacity-provider + .capacity-provider {
-  margin-top: 0.85rem;
-}
-
-.capacity-meter-block {
-  display: grid;
-  gap: 0.35rem;
-}
-
 .capacity-meter {
   display: flex;
-  height: 0.7rem;
+  height: 0.5rem;
   overflow: hidden;
   border-radius: 999px;
-  background: #dce6ef;
+  background: #e6e9ee;
 }
 
 .capacity-meter span {
@@ -259,19 +248,29 @@ onMounted(() => {
   transition: width 180ms ease;
 }
 
-.capacity-meter-normal { background: #2a9d62; }
-.capacity-meter-warning { background: #d99a16; }
-.capacity-meter-critical { background: #cf3f45; }
-.capacity-meter-photos { background: #f38020; }
-.capacity-meter-backups { background: #24496d; }
+.capacity-meter-normal {
+  background: #17375a;
+}
+.capacity-meter-warning {
+  background: #d99a16;
+}
+.capacity-meter-critical {
+  background: #a32d38;
+}
+.capacity-meter-photos {
+  background: #17375a;
+}
+.capacity-meter-backups {
+  background: #7d9cc0;
+}
 
 .capacity-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 1rem;
   margin: 0;
-  color: #45617c;
-  font-size: 0.72rem;
+  color: var(--ru-ink-soft);
+  font-size: 0.8rem;
 }
 
 .capacity-legend-item {
@@ -285,9 +284,13 @@ onMounted(() => {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 2px;
-  background: #dce6ef;
+  background: #e6e9ee;
 }
 
-.capacity-legend-photos::before { background: #f38020; }
-.capacity-legend-backups::before { background: #24496d; }
+.capacity-legend-photos::before {
+  background: #17375a;
+}
+.capacity-legend-backups::before {
+  background: #7d9cc0;
+}
 </style>

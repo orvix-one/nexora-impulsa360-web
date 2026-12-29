@@ -48,7 +48,7 @@ const clase = computed(() => CLASES[props.variante] ?? '')
   display: flex;
   flex-direction: column;
   padding: 1rem;
-  border-radius: 14px;
+  border-radius: 6px;
 }
 
 .metrics-chart-card h3 {

@@ -196,7 +196,7 @@ function cambiarFecha(campo, valor) {
   gap: 0.4rem;
   padding: 0.28rem 0.65rem;
   border: 1px solid #bcd7ff;
-  border-radius: 999px;
+  border-radius: 6px;
   background: #eef5ff;
   color: #143b5e;
   font: inherit;
@@ -223,7 +223,7 @@ function cambiarFecha(campo, valor) {
 .periodo-preset {
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--ru-border);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #ffffff;
   color: var(--ru-ink);
   font: inherit;

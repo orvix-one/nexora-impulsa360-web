@@ -22,6 +22,10 @@ export default [
     files: ['server/**/*.js', 'api/**/*.js', 'scripts/**/*.mjs', 'tests/**/*.mjs', '.claude/hooks/**/*.mjs', 'vite.config.js', 'eslint.config.js'],
     languageOptions: { globals: { ...globals.node } },
   },
+  {
+    files: ['src/ui/**/*.vue'],
+    rules: { 'vue/require-default-prop': 'off' },
+  },
   ...importBoundaries(),
 ]
 

@@ -100,16 +100,14 @@ defineProps({ grafico: { type: Object, required: true } })
   flex: 1;
   min-height: 250px;
   margin-top: 1rem;
-  overflow-x: auto;
   border: 1px solid #d8e4ef;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fbfdff;
 }
 
 .metrics-line-svg {
   display: block;
   width: 100%;
-  min-width: 720px;
   height: 100%;
   min-height: 250px;
 }
@@ -161,10 +159,21 @@ defineProps({ grafico: { type: Object, required: true } })
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 800px) {
   .metrics-line-wrap,
   .metrics-line-svg {
-    min-height: 280px;
+    min-height: 0;
+    height: auto;
+  }
+
+  .metrics-line-svg .line-date,
+  .metrics-line-svg .line-axis text {
+    font-size: 17px;
+  }
+
+  .metrics-line-svg .line-value,
+  .metrics-line-svg .line-avg text {
+    display: none;
   }
 }
 </style>

@@ -129,7 +129,7 @@ function marcadosEn(grupo) {
 .segmentado button {
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--ru-border);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #ffffff;
   color: var(--ru-ink);
   font: inherit;
@@ -151,7 +151,7 @@ function marcadosEn(grupo) {
   padding: 0;
   list-style: none;
   border: 1px solid var(--ru-border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .fila-grupo {

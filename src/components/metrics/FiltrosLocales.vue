@@ -53,9 +53,9 @@ function pista(filtro) {
   align-items: flex-end;
   gap: 0.75rem;
   padding: 0.75rem 0.9rem;
-  border: 1px dashed rgba(184, 207, 229, 0.55);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed var(--ru-border-strong);
+  border-radius: 6px;
+  background: var(--ru-surface-soft);
 }
 
 .filtro-local {
@@ -66,6 +66,6 @@ function pista(filtro) {
 }
 
 .filtros-locales .field-label {
-  color: #bfd4ea;
+  color: var(--ru-ink-soft);
 }
 </style>

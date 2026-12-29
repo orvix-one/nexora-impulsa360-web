@@ -1,4 +1,14 @@
 <script setup>
+import { Badge } from '@/ui/badge'
+import { Button } from '@/ui/button'
+import { EmptyState } from '@/ui/empty-state'
+import { FilterBar } from '@/ui/filter-bar'
+import { Input } from '@/ui/input'
+import { NativeSelect } from '@/ui/native-select'
+import { PageHeader } from '@/ui/page-header'
+import { RowActions } from '@/ui/row-actions'
+import { Skeleton } from '@/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table'
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
@@ -11,7 +21,7 @@ import {
   requestConfirmation,
   requestPasswordConfirmation,
 } from '../lib/feedback'
-import { containsNormalized, contarRegistros } from '../../shared/text.js'
+import { containsNormalized } from '../../shared/text.js'
 import { deduplicarPlazasCatalogo, mismaPlaza } from '../lib/plazas'
 import {
   esRol,
@@ -214,134 +224,128 @@ onMounted(cargarUsuarios)
 </script>
 
 <template>
-  <section class="view-page contenedor-usuarios">
-    <header class="view-header">
-      <p class="view-kicker">Control de Accesos</p>
-      <h1 class="view-title">Gestion de Usuarios</h1>
-      <p class="view-description">
-        Administra el equipo operativo conectado a la base principal de activaciones.
-      </p>
-    </header>
+  <section class="grid gap-4">
+    <PageHeader
+      titulo="Usuarios"
+      descripcion="Cuentas, roles y equipos de las personas que usan el portal y la app."
+    >
+      <Button :disabled="loading" @click="abrirFormulario()">Nuevo usuario</Button>
+    </PageHeader>
 
-    <div class="panel-card tabla-contenedor">
-      <div class="toolbar-line">
-        <h2 class="subtitulo subtitulo-inline">Usuarios</h2>
-        <div class="toolbar-actions">
-          <span class="meta-pill">{{ contarRegistros(usuariosFiltrados.length) }}</span>
-          <button class="boton boton-primario" :disabled="loading" @click="abrirFormulario()">
-            Nuevo usuario
-          </button>
-        </div>
+    <FilterBar :total="loading ? null : usuariosFiltrados.length">
+      <Input
+        v-model="busqueda"
+        class="sm:w-64"
+        placeholder="Buscar por nombre o correo"
+        aria-label="Buscar por nombre o correo"
+      />
+      <div class="w-full sm:w-44">
+        <NativeSelect v-model="filtroRol" aria-label="Rol">
+          <option value="">Todos los roles</option>
+          <option v-for="rol in ROLES" :key="rol" :value="rol">{{ etiqueta(rol) }}</option>
+        </NativeSelect>
       </div>
-      <div class="filtros filtros-grid filtros-usuarios">
-        <label
-          ><span class="field-label">Nombre o correo</span
-          ><input v-model="busqueda" class="input-texto" placeholder="Buscar usuario"
-        /></label>
-        <label
-          ><span class="field-label">Rol</span
-          ><select v-model="filtroRol" class="input-texto">
-            <option value="">Todos</option>
-            <option v-for="rol in ROLES" :key="rol" :value="rol">{{ etiqueta(rol) }}</option>
-          </select></label
-        >
-        <label
-          ><span class="field-label">Estado</span
-          ><select v-model="filtroEstado" class="input-texto">
-            <option value="">Todos</option>
-            <option v-for="estado in ESTADOS" :key="estado" :value="estado">
-              {{ etiqueta(estado) }}
-            </option>
-          </select></label
-        >
-        <label
-          ><span class="field-label">Plaza</span
-          ><select v-model="filtroPlaza" class="input-texto">
-            <option value="">Todas</option>
-            <option v-for="item in plazas" :key="item.value" :value="item.value">
-              {{ item.nombre }}
-            </option>
-          </select></label
-        >
-        <label
-          ><span class="field-label">Equipo</span
-          ><select v-model="filtroEquipoId" class="input-texto">
-            <option value="">Todos</option>
-            <option v-for="equipo in equiposFiltro" :key="equipo.id" :value="equipo.id">
-              {{ equipo.etiqueta }}
-            </option>
-          </select></label
-        >
+      <div class="w-full sm:w-44">
+        <NativeSelect v-model="filtroEstado" aria-label="Estado">
+          <option value="">Todos los estados</option>
+          <option v-for="estado in ESTADOS" :key="estado" :value="estado">
+            {{ etiqueta(estado) }}
+          </option>
+        </NativeSelect>
       </div>
+      <div class="w-full sm:w-44">
+        <NativeSelect v-model="filtroPlaza" aria-label="Plaza">
+          <option value="">Todas las plazas</option>
+          <option v-for="item in plazas" :key="item.value" :value="item.value">
+            {{ item.nombre }}
+          </option>
+        </NativeSelect>
+      </div>
+      <div class="w-full sm:w-44">
+        <NativeSelect v-model="filtroEquipoId" aria-label="Equipo">
+          <option value="">Todos los equipos</option>
+          <option v-for="equipo in equiposFiltro" :key="equipo.id" :value="equipo.id">
+            {{ equipo.etiqueta }}
+          </option>
+        </NativeSelect>
+      </div>
+    </FilterBar>
 
-      <p v-if="loading">Cargando usuarios...</p>
-      <p v-else-if="errorMsg" class="mensaje-error">
-        {{ errorMsg }}
-      </p>
-      <p v-else-if="!usuariosFiltrados.length" class="panel-empty">
-        No hay usuarios para los filtros seleccionados.
-      </p>
-      <div v-else class="table-wrap modulo-table-wrap">
-        <table class="tabla-usuarios">
-          <thead>
-            <tr>
-              <th>Usuario</th>
-              <th>Roles</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="usuario in usuariosFiltrados"
-              :key="usuario.usuario_id"
-              class="fila-clic"
-              :class="{ 'fila-usuario-inactivo': !estaActivo(usuario) }"
-              @click="abrirFormulario(usuario)"
+    <Skeleton v-if="loading" class="h-48 w-full" />
+    <p v-else-if="errorMsg" class="mensaje-error">{{ errorMsg }}</p>
+    <EmptyState v-else-if="!usuariosFiltrados.length">
+      No hay usuarios para los filtros seleccionados.
+    </EmptyState>
+    <Table v-else>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Usuario</TableHead>
+          <TableHead>Roles y equipos</TableHead>
+          <TableHead class="hidden sm:table-cell">Estado</TableHead>
+          <TableHead class="w-px"><span class="sr-only">Acciones</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow v-for="usuario in usuariosFiltrados" :key="usuario.usuario_id">
+          <TableCell>
+            <span class="font-medium">{{ usuario.nombre || 'Sin nombre' }}</span>
+            <span class="block text-xs break-all text-muted-foreground">
+              {{ usuario.email || 'Sin correo' }}
+            </span>
+            <Badge v-if="!estaActivo(usuario)" variant="neutral" class="mt-1 sm:hidden">
+              Inhabilitado
+            </Badge>
+            <Badge v-if="usuario.organizacion_pendiente" variant="warning" class="mt-1">
+              Organización pendiente
+            </Badge>
+            <router-link
+              v-if="usuario.viaje_vigente"
+              to="/viajes"
+              class="block text-xs text-primary underline"
             >
-              <td>
-                {{ usuario.nombre || 'Sin nombre' }}
-                <span v-if="usuario.organizacion_pendiente" class="scope-pill scope-pill-user"
-                  >Organización pendiente</span
-                >
-                <small class="viaje-nota">{{ usuario.email || 'Sin correo' }}</small>
-                <router-link
-                  v-if="usuario.viaje_vigente"
-                  to="/viajes"
-                  class="scope-pill scope-pill-user"
-                  @click.stop
-                >
-                  De viaje · {{ usuario.viaje_vigente.destino }} hasta
-                  {{ formatearDiaMes(usuario.viaje_vigente.fin) }}
-                </router-link>
-                <small
-                  v-if="!estaActivo(usuario)"
-                  class="nota-inhabilitado"
-                  :title="usuario.motivo_inhabilitacion || undefined"
-                  >Inhabilitado</small
-                >
-              </td>
-              <td>
-                <ul class="roles-equipos">
-                  <li v-for="grupo in rolesConEquipos(usuario)" :key="grupo.rol">
-                    <span class="roles-equipos-rol">{{ etiqueta(grupo.rol) }}</span>
-                    <template v-if="grupo.equipos">
-                      <span
-                        v-for="equipo in grupo.equipos"
-                        :key="equipo.id"
-                        class="chip-equipo"
-                        :class="{ 'chip-equipo-principal': grupo.rol === 'activador' && equipo.principal }"
-                        :title="detalleEquipo(equipo)"
-                        >#{{ equipo.numero }}</span
-                      >
-                      <span v-if="!grupo.equipos.length" class="viaje-nota">Sin equipo</span>
-                    </template>
-                  </li>
-                </ul>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+              De viaje · {{ usuario.viaje_vigente.destino }} hasta
+              {{ formatearDiaMes(usuario.viaje_vigente.fin) }}
+            </router-link>
+          </TableCell>
+          <TableCell>
+            <ul class="roles-equipos">
+              <li v-for="grupo in rolesConEquipos(usuario)" :key="grupo.rol">
+                <span class="roles-equipos-rol">{{ etiqueta(grupo.rol) }}</span>
+                <template v-if="grupo.equipos">
+                  <span
+                    v-for="equipo in grupo.equipos"
+                    :key="equipo.id"
+                    class="chip-equipo"
+                    :class="{
+                      'chip-equipo-principal': grupo.rol === 'activador' && equipo.principal,
+                    }"
+                    :title="detalleEquipo(equipo)"
+                    >#{{ equipo.numero }}</span
+                  >
+                  <span v-if="!grupo.equipos.length" class="text-xs text-muted-foreground"
+                    >Sin equipo</span
+                  >
+                </template>
+              </li>
+            </ul>
+          </TableCell>
+          <TableCell class="hidden sm:table-cell">
+            <Badge
+              :variant="estaActivo(usuario) ? 'success' : 'neutral'"
+              :title="usuario.motivo_inhabilitacion || undefined"
+            >
+              {{ estaActivo(usuario) ? 'Activo' : 'Inhabilitado' }}
+            </Badge>
+          </TableCell>
+          <TableCell>
+            <RowActions
+              :nombre="usuario.nombre || 'usuario'"
+              :detalle="() => abrirFormulario(usuario)"
+            />
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
 
     <FormularioUsuario
       v-if="formulario"
@@ -397,9 +401,3 @@ onMounted(cargarUsuarios)
     </teleport>
   </section>
 </template>
-
-<style scoped>
-.fila-usuario-inactivo td:not(:first-child) {
-  color: var(--ru-ink-soft);
-}
-</style>

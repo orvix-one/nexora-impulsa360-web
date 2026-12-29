@@ -125,7 +125,7 @@ const keysVisibles = computed(() => visibles.value.flatMap((g) => g.opciones.map
   padding: 0;
   list-style: none;
   border: 1px solid var(--ru-border);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .lista-seleccion-lista label {

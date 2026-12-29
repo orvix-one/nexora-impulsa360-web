@@ -30,7 +30,7 @@ function estilo(codigo) {
   return {
     color: elegido ? '#0b3d91' : tiene ? '#ffffff' : '#8aa4bf',
     weight: elegido ? 2.5 : tiene ? 1 : 0.6,
-    fillColor: '#1769ff',
+    fillColor: '#17375a',
     fillOpacity: tiene ? 0.38 : 0.02,
   }
 }

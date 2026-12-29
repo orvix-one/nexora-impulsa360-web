@@ -122,7 +122,7 @@ export function estiloCeldaCalor(value, max) {
   const ratio = Number(value) > 0 ? Number(value) / Math.max(1, max) : 0
   const opacity = ratio ? 0.16 + ratio * 0.64 : 0.04
   return {
-    background: `rgba(23, 105, 255, ${opacity})`,
+    background: `rgba(23, 55, 90, ${opacity})`,
     color: ratio > 0.55 ? '#ffffff' : '#143b5e',
   }
 }

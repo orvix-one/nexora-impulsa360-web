@@ -1,10 +1,29 @@
 <script setup>
+import { Badge } from '@/ui/badge'
+import { Button } from '@/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/ui/dialog'
+import { EmptyState } from '@/ui/empty-state'
+import { FilterBar } from '@/ui/filter-bar'
+import { Input } from '@/ui/input'
+import { Label } from '@/ui/label'
+import { NativeSelect } from '@/ui/native-select'
+import { PageHeader } from '@/ui/page-header'
+import { RowActions } from '@/ui/row-actions'
+import { Skeleton } from '@/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table'
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/authStore'
 import { formatearFechaHora } from '../lib/fechas'
 import { getErrorMessage, notifyError, notifySuccess, notifyWarning } from '../lib/feedback'
-import { containsNormalized, contarRegistros } from '../../shared/text.js'
+import { containsNormalized } from '../../shared/text.js'
 
 const { isAdmin } = useAuth()
 const initializing = ref(true)
@@ -15,6 +34,8 @@ const notificaciones = ref([])
 const cargandoNotificaciones = ref(false)
 const errorNotificaciones = ref(null)
 const enviando = ref(false)
+const redactando = ref(false)
+const detalle = ref(null)
 
 const titulo = ref('')
 const mensaje = ref('')
@@ -32,8 +53,13 @@ const usuariosOrdenados = computed(() => {
     return left.localeCompare(right, 'es', { sensitivity: 'base' })
   })
 })
-const usuariosSeleccionables = computed(() => usuariosOrdenados.value.filter((usuario) =>
-  containsNormalized(usuario.nombre, busquedaUsuario.value) || containsNormalized(usuario.email, busquedaUsuario.value)))
+const usuariosSeleccionables = computed(() =>
+  usuariosOrdenados.value.filter(
+    (usuario) =>
+      containsNormalized(usuario.nombre, busquedaUsuario.value) ||
+      containsNormalized(usuario.email, busquedaUsuario.value),
+  ),
+)
 
 const notificacionesFiltradas = computed(() => {
   return notificaciones.value.filter((item) => {
@@ -45,7 +71,8 @@ const notificacionesFiltradas = computed(() => {
       containsNormalized(item.creado_por, filtroTexto.value) ||
       containsNormalized(targetLabel, filtroTexto.value)
 
-    const coincideAlcance = !filtroAlcance.value || (item.tipo_audiencia ?? item.alcance) === filtroAlcance.value
+    const coincideAlcance =
+      !filtroAlcance.value || (item.tipo_audiencia ?? item.alcance) === filtroAlcance.value
 
     return coincideTexto && coincideAlcance
   })
@@ -61,22 +88,17 @@ function getTargetLabel(item) {
     return 'Usuario especifico'
   }
 
-  return item.usuarioObjetivo.nombre || item.usuarioObjetivo.email || item.usuarioObjetivo.usuario_id
+  return (
+    item.usuarioObjetivo.nombre || item.usuarioObjetivo.email || item.usuarioObjetivo.usuario_id
+  )
 }
-function etiquetaRol(rol) { return ({ activador: 'Activadores', lider: 'Líderes', facturador: 'Facturadores' }[rol] ?? 'Rol') }
+function etiquetaRol(rol) {
+  return { activador: 'Activadores', lider: 'Líderes', facturador: 'Facturadores' }[rol] ?? 'Rol'
+}
 function getAudienceLabel(item) {
   const audience = item.tipo_audiencia ?? (item.alcance === 'user' ? 'users' : 'all')
   if (audience === 'role') return etiquetaRol(item.rol_objetivo)
   return audience === 'users' ? 'Usuarios específicos' : 'Todos'
-}
-
-function getMessagePreview(text) {
-  const normalized = typeof text === 'string' ? text.trim() : ''
-  if (normalized.length <= 110) {
-    return normalized
-  }
-
-  return `${normalized.slice(0, 107)}...`
 }
 
 function resetForm() {
@@ -89,7 +111,9 @@ function resetForm() {
 
 async function cargarUsuarios() {
   const result = await apiRequest('/admin/users')
-  usuarios.value = (result.users ?? []).filter((usuario) => (usuario.estado ?? 'activo') === 'activo')
+  usuarios.value = (result.users ?? []).filter(
+    (usuario) => (usuario.estado ?? 'activo') === 'activo',
+  )
 }
 
 async function cargarNotificaciones() {
@@ -137,7 +161,9 @@ async function enviarNotificacion() {
       titulo: tituloNormalizado,
       mensaje: mensajeNormalizado,
       tipoAudiencia: alcance.value === 'all' ? 'all' : alcance.value === 'users' ? 'users' : 'role',
-      rolObjetivo: ['activador', 'lider', 'facturador'].includes(alcance.value) ? alcance.value : null,
+      rolObjetivo: ['activador', 'lider', 'facturador'].includes(alcance.value)
+        ? alcance.value
+        : null,
       usuarioObjetivoIds: alcance.value === 'users' ? usuarioObjetivoIds.value : [],
     }
 
@@ -148,6 +174,7 @@ async function enviarNotificacion() {
 
     const enviados = result?.notification?.destinatarios_total ?? 0
     resetForm()
+    redactando.value = false
     await cargarNotificaciones()
     notifySuccess(`Notificacion enviada. Destinatarios: ${enviados}.`)
   } catch (error) {
@@ -176,156 +203,171 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="view-page">
-    <header class="view-header">
-      <p class="view-kicker">Comunicacion Operativa</p>
-      <h1 class="view-title">Notificaciones Internas</h1>
-      <p class="view-description">
-        Envia comunicados internos a todos los usuarios o a un usuario especifico y revisa el
-        estado de lectura.
-      </p>
-      <div class="meta-row">
-        <span class="meta-pill" :class="{ 'meta-pill-ok': isAdmin }">Sesion administrativa</span>
-      </div>
-    </header>
+  <section class="grid gap-4">
+    <PageHeader titulo="Notificaciones" descripcion="Comunicados internos y su estado de lectura.">
+      <Button variant="outline" :disabled="cargandoNotificaciones" @click="cargarNotificaciones"
+        >Recargar</Button
+      >
+      <Button :disabled="initializing || Boolean(accessError)" @click="redactando = true"
+        >Nueva notificación</Button
+      >
+    </PageHeader>
 
-    <p v-if="initializing">Cargando modulo...</p>
+    <Skeleton v-if="initializing" class="h-48 w-full" />
     <p v-else-if="accessError" class="mensaje-error">{{ accessError }}</p>
-    <div v-else class="forms-grid">
-      <div class="formulario-registro">
-        <h2 class="subtitulo">Nuevo Envio</h2>
-        <form class="formulario-campos" @submit.prevent="enviarNotificacion">
-          <label>
-            <span class="field-label">Titulo</span>
-            <input
+    <template v-else>
+      <FilterBar :total="cargandoNotificaciones ? null : notificacionesFiltradas.length">
+        <Input
+          v-model="filtroTexto"
+          class="sm:w-72"
+          placeholder="Título, mensaje, usuario o creador"
+          aria-label="Buscar"
+        />
+        <div class="w-full sm:w-48">
+          <NativeSelect v-model="filtroAlcance" aria-label="Alcance">
+            <option value="">Todos los alcances</option>
+            <option value="all">Todos los usuarios</option>
+            <option value="role">Por rol</option>
+            <option value="users">Usuarios específicos</option>
+          </NativeSelect>
+        </div>
+      </FilterBar>
+
+      <Skeleton v-if="cargandoNotificaciones" class="h-48 w-full" />
+      <p v-else-if="errorNotificaciones" class="mensaje-error">{{ errorNotificaciones }}</p>
+      <EmptyState v-else-if="notificacionesFiltradas.length === 0">
+        No hay notificaciones para los filtros seleccionados.
+      </EmptyState>
+      <Table v-else class="table-fixed">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Mensaje</TableHead>
+            <TableHead class="hidden w-1/4 md:table-cell">Destino</TableHead>
+            <TableHead class="w-28">Leídas</TableHead>
+            <TableHead class="w-14 sm:w-36"><span class="sr-only">Acciones</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-for="item in notificacionesFiltradas" :key="item.id">
+            <TableCell>
+              <span class="block truncate font-medium">{{ item.titulo }}</span>
+              <span class="block truncate text-xs text-muted-foreground">{{ item.mensaje }}</span>
+              <span class="block text-xs text-muted-foreground"
+                >{{ formatearFechaHora(item.created_at) }} · {{ item.creado_por }}</span
+              >
+            </TableCell>
+            <TableCell class="hidden md:table-cell">
+              {{ getTargetLabel(item) }}
+              <span class="block text-xs text-muted-foreground">{{ getAudienceLabel(item) }}</span>
+            </TableCell>
+            <TableCell class="tabular-nums"
+              >{{ item.destinatarios_leidos }} de {{ item.destinatarios_total }}</TableCell
+            >
+            <TableCell>
+              <RowActions :nombre="item.titulo" :detalle="() => (detalle = item)" />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </template>
+
+    <Dialog :open="Boolean(detalle)" @update:open="detalle = null">
+      <DialogContent v-if="detalle" class="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{{ detalle.titulo }}</DialogTitle>
+          <DialogDescription
+            >{{ formatearFechaHora(detalle.created_at) }} ·
+            {{ detalle.creado_por }}</DialogDescription
+          >
+        </DialogHeader>
+        <p class="text-sm whitespace-pre-wrap">{{ detalle.mensaje }}</p>
+        <dl class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <dt class="text-muted-foreground">Destino</dt>
+            <dd :title="detalle.usuarioObjetivo?.email">{{ getTargetLabel(detalle) }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground">Alcance</dt>
+            <dd>
+              <Badge variant="neutral">{{ getAudienceLabel(detalle) }}</Badge>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground">Leídas</dt>
+            <dd>{{ detalle.destinatarios_leidos }} de {{ detalle.destinatarios_total }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground">Pendientes</dt>
+            <dd>{{ detalle.destinatarios_pendientes }}</dd>
+          </div>
+        </dl>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="redactando">
+      <DialogContent class="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Nueva notificación</DialogTitle>
+          <DialogDescription class="sr-only">Título, mensaje y audiencia</DialogDescription>
+        </DialogHeader>
+        <form class="grid gap-4" @submit.prevent="enviarNotificacion">
+          <div class="grid gap-1.5">
+            <Label for="aviso-titulo">Título</Label>
+            <Input
+              id="aviso-titulo"
               v-model="titulo"
-              class="input-texto"
-              type="text"
               maxlength="120"
               placeholder="Ej: Recordatorio de corte diario"
-              @keydown.enter.prevent="enviarNotificacion"
             />
-          </label>
-
-          <label>
-            <span class="field-label">Mensaje</span>
+          </div>
+          <div class="grid gap-1.5">
+            <Label for="aviso-mensaje">Mensaje</Label>
             <textarea
+              id="aviso-mensaje"
               v-model="mensaje"
               class="textarea-texto"
               rows="4"
               maxlength="2000"
-              placeholder="Escribe el contenido de la notificacion..."
             />
-          </label>
-
-          <label>
-            <span class="field-label">Audiencia</span>
-            <select v-model="alcance" class="input-texto">
+          </div>
+          <div class="grid gap-1.5">
+            <Label for="aviso-audiencia">Audiencia</Label>
+            <NativeSelect id="aviso-audiencia" v-model="alcance">
               <option value="all">Todos</option>
               <option value="activador">Activadores</option>
               <option value="lider">Líderes</option>
               <option value="facturador">Facturadores</option>
               <option value="users">Usuarios específicos</option>
-            </select>
-          </label>
-
-          <div v-if="alcance === 'users'">
-            <label><span class="field-label">Buscar usuarios activos</span><input v-model="busquedaUsuario" class="input-texto" placeholder="Nombre o correo"></label>
+            </NativeSelect>
+          </div>
+          <div v-if="alcance === 'users'" class="grid gap-2">
+            <Input
+              v-model="busquedaUsuario"
+              placeholder="Buscar usuarios activos"
+              aria-label="Buscar usuarios activos"
+            />
             <div class="notification-user-picker">
-              <label v-for="usuario in usuariosSeleccionables" :key="usuario.usuario_id" class="scope-pill">
-                <input v-model="usuarioObjetivoIds" type="checkbox" :value="usuario.usuario_id">
+              <label
+                v-for="usuario in usuariosSeleccionables"
+                :key="usuario.usuario_id"
+                class="scope-pill"
+              >
+                <input v-model="usuarioObjetivoIds" type="checkbox" :value="usuario.usuario_id" />
                 {{ usuario.nombre || usuario.email }} · {{ etiquetaRol(usuario.rol) }}
               </label>
             </div>
-            <span class="field-label">{{ usuarioObjetivoIds.length }} seleccionados</span>
+            <span class="text-sm text-muted-foreground"
+              >{{ usuarioObjetivoIds.length }} seleccionados</span
+            >
           </div>
-
-          <button
-            type="submit"
-            class="boton boton-primario"
-            :disabled="enviando"
-          >
-            {{ enviando ? 'Enviando...' : 'Enviar Notificacion' }}
-          </button>
+          <DialogFooter>
+            <Button type="button" variant="outline" @click="redactando = false">Cancelar</Button>
+            <Button type="submit" :disabled="enviando">{{
+              enviando ? 'Enviando...' : 'Enviar'
+            }}</Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
-
-    <div v-if="!initializing && !accessError" class="panel-card">
-      <div class="toolbar-line">
-        <h2 class="subtitulo subtitulo-inline">Historial de Envios</h2>
-        <div class="toolbar-actions">
-          <span class="meta-pill">{{ contarRegistros(notificacionesFiltradas.length) }}</span>
-          <button class="boton" @click="cargarNotificaciones">Recargar</button>
-        </div>
-      </div>
-
-      <div class="filtros filtros-grid filtros-lista">
-        <label>
-          <span class="field-label">Buscar</span>
-          <input
-            v-model="filtroTexto"
-            type="text"
-            placeholder="Titulo, mensaje, usuario o creador"
-            class="input-texto"
-          />
-        </label>
-        <label>
-          <span class="field-label">Alcance</span>
-          <select v-model="filtroAlcance" class="input-texto">
-            <option value="">Todos</option>
-            <option value="all">Todos</option>
-            <option value="role">Por rol</option>
-            <option value="users">Usuarios específicos</option>
-          </select>
-        </label>
-      </div>
-
-      <p v-if="cargandoNotificaciones">Cargando historial...</p>
-      <p v-else-if="errorNotificaciones" class="mensaje-error">{{ errorNotificaciones }}</p>
-      <p v-else-if="notificacionesFiltradas.length === 0" class="panel-empty">
-        No hay notificaciones para los filtros seleccionados.
-      </p>
-
-      <div v-else class="table-wrap modulo-table-wrap">
-        <table class="tabla-usuarios">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Titulo</th>
-              <th>Mensaje</th>
-              <th>Alcance</th>
-              <th>Destino</th>
-              <th>Enviadas</th>
-              <th>Leidas</th>
-              <th>Pendientes</th>
-              <th>Creado por</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in notificacionesFiltradas" :key="item.id">
-              <td>{{ formatearFechaHora(item.created_at) }}</td>
-              <td>{{ item.titulo }}</td>
-              <td>
-                <details class="notification-message-details">
-                  <summary>{{ getMessagePreview(item.mensaje) }}</summary>
-                  <p>{{ item.mensaje }}</p>
-                </details>
-              </td>
-              <td>
-                <span class="scope-pill" :class="(item.tipo_audiencia ?? item.alcance) === 'all' ? 'scope-pill-all' : 'scope-pill-user'">
-                  {{ getAudienceLabel(item) }}
-                </span>
-              </td>
-              <td :title="item.usuarioObjetivo?.email || ''">{{ getTargetLabel(item) }}</td>
-              <td><span class="notification-stat notification-stat-sent">{{ item.destinatarios_total }}</span></td>
-              <td><span class="notification-stat notification-stat-read">{{ item.destinatarios_leidos }}</span></td>
-              <td><span class="notification-stat notification-stat-pending">{{ item.destinatarios_pendientes }}</span></td>
-              <td>{{ item.creado_por }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   </section>
 </template>

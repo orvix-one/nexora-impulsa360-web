@@ -4,21 +4,15 @@ import { clienteOComercio, resultadoActivacion } from '../lib/activaciones/detal
 import { formatearFechaHoraConSegundos, formatearHora } from '../lib/fechas'
 import { etiquetaCiudadActivacion } from '../lib/plazas'
 import { contarRegistros } from '../../shared/text.js'
+import { Badge } from '@/ui/badge'
+import { Button } from '@/ui/button'
+import { EmptyState } from '@/ui/empty-state'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table'
+import { RowActions } from '@/ui/row-actions'
 import DetalleActivacion from './activaciones/DetalleActivacion.vue'
-import ExportarActivaciones from './activaciones/ExportarActivaciones.vue'
 import FiltrosActivaciones from './activaciones/FiltrosActivaciones.vue'
 
 const ESPERA_FILTROS_MS = 300
-const COLUMNAS = [
-  { titulo: 'Fecha', valor: (fila) => fila.fecha_activacion || formatearFechaHoraConSegundos(fila.created_at) },
-  { titulo: 'Hora', valor: (fila) => formatearHora(fila.created_at) },
-  { titulo: 'Activador o impulsador', valor: (fila) => fila.impulsador || '-' },
-  { titulo: 'Cliente o comercio', valor: clienteOComercio },
-  { titulo: 'Subtipo', valor: (fila) => fila.tipo_activacion || '-' },
-  { titulo: 'Ciudad (plaza)', valor: (fila) => fila.plaza_activacion || '-' },
-  { titulo: 'Municipio', valor: etiquetaCiudadActivacion },
-]
-
 const props = defineProps({
   activaciones: { type: Array, default: () => [] },
   filtros: { type: Object, required: true },
@@ -27,10 +21,14 @@ const props = defineProps({
   pageSize: { type: Number, default: 50 },
   loading: { type: Boolean, default: false },
 })
-const emit = defineEmits(['activacion-eliminada', 'activacion-actualizada', 'filtrar', 'cambiar-pagina'])
+const emit = defineEmits([
+  'activacion-eliminada',
+  'activacion-actualizada',
+  'filtrar',
+  'cambiar-pagina',
+])
 
 const seleccionada = ref(null)
-const filtrosVigentes = ref(props.filtros)
 const totalPaginas = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
 const rangoVisible = computed(() => {
   if (!props.total) return '0'
@@ -40,7 +38,6 @@ const rangoVisible = computed(() => {
 
 let temporizador = null
 function onCambiarFiltros(filtros) {
-  filtrosVigentes.value = filtros
   clearTimeout(temporizador)
   temporizador = setTimeout(() => emit('filtrar', filtros), ESPERA_FILTROS_MS)
 }
@@ -53,61 +50,85 @@ function onEliminada(evento) {
 </script>
 
 <template>
-  <div class="activaciones-container section-block">
-    <div class="section-head">
-      <h2 class="section-title">Bitacora Completa</h2>
-      <p class="section-caption">
-        Filtra la base por rango de fechas, impulsador, ciudad (plaza) o municipio y exporta los resultados.
-      </p>
-    </div>
-
+  <div class="grid gap-4">
     <FiltrosActivaciones :filtros="filtros" @cambiar="onCambiarFiltros" />
-
-    <div class="toolbar-line">
-      <ExportarActivaciones :filtros="filtrosVigentes" :total="total" />
-      <span class="meta-pill">{{ loading ? 'Cargando...' : contarRegistros(total) }}</span>
-    </div>
-
-    <p v-if="!activaciones.length" class="panel-empty">
-      {{ loading ? 'Cargando activaciones...' : 'No hay registros para los filtros seleccionados.' }}
+    <p class="text-sm text-muted-foreground">
+      {{ loading ? 'Cargando...' : contarRegistros(total) }}
     </p>
 
-    <div v-else class="table-wrap activaciones-table-wrap activaciones-resumen-wrap" :class="{ 'tabla-cargando': loading }">
-      <table class="tabla-activaciones">
-        <thead>
-          <tr>
-            <th v-for="{ titulo } in COLUMNAS" :key="titulo">{{ titulo }}</th>
-            <th>Estado o resultado</th>
-            <th>Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="fila in activaciones"
-            :key="fila.id"
-            class="activacion-row"
-            tabindex="0"
-            @click="seleccionada = fila"
-            @keydown.enter="seleccionada = fila"
-          >
-            <td v-for="{ titulo, valor } in COLUMNAS" :key="titulo">{{ valor(fila) }}</td>
-            <td>
-              <span class="resultado-etiqueta" :class="{ 'resultado-error': fila.hubo_error === true }">{{ resultadoActivacion(fila) }}</span>
-            </td>
-            <td>
-              <div class="acciones">
-                <button class="boton boton-editar" @click.stop="seleccionada = fila">Ver detalle</button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <EmptyState v-if="!activaciones.length">
+      {{
+        loading ? 'Cargando activaciones...' : 'No hay registros para los filtros seleccionados.'
+      }}
+    </EmptyState>
 
-    <div v-if="total > pageSize" class="activaciones-paginacion">
-      <button type="button" class="boton boton-pequeno" :disabled="loading || page <= 1" @click="emit('cambiar-pagina', page - 1)">Anterior</button>
-      <span>{{ rangoVisible }} de {{ total }}</span>
-      <button type="button" class="boton boton-pequeno" :disabled="loading || page >= totalPaginas" @click="emit('cambiar-pagina', page + 1)">Siguiente</button>
+    <Table v-else :class="{ 'opacity-60': loading }">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Fecha</TableHead>
+          <TableHead>Activador y cliente</TableHead>
+          <TableHead class="hidden md:table-cell">Ubicación</TableHead>
+          <TableHead>Resultado</TableHead>
+          <TableHead class="w-px"><span class="sr-only">Acciones</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow v-for="fila in activaciones" :key="fila.id">
+          <TableCell>
+            {{ fila.fecha_activacion || formatearFechaHoraConSegundos(fila.created_at) }}
+            <span class="block text-xs text-muted-foreground">
+              {{ formatearHora(fila.created_at) }}
+            </span>
+          </TableCell>
+          <TableCell>
+            <span class="font-medium">{{ fila.impulsador || '-' }}</span>
+            <span class="block text-xs text-muted-foreground">
+              {{
+                [clienteOComercio(fila), fila.tipo_activacion]
+                  .filter((v) => v && v !== '-')
+                  .join(' · ') || 'Sin cliente'
+              }}
+            </span>
+          </TableCell>
+          <TableCell class="hidden md:table-cell">
+            {{ etiquetaCiudadActivacion(fila) }}
+            <span class="block text-xs text-muted-foreground">
+              {{ fila.plaza_activacion || '-' }}
+            </span>
+          </TableCell>
+          <TableCell>
+            <Badge :variant="fila.hubo_error === true ? 'destructive' : 'success'">
+              {{ resultadoActivacion(fila) }}
+            </Badge>
+          </TableCell>
+          <TableCell>
+            <RowActions
+              :nombre="fila.impulsador || 'la activación'"
+              :detalle="() => (seleccionada = fila)"
+            />
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+
+    <div v-if="total > pageSize" class="flex items-center justify-end gap-3 text-sm">
+      <span class="text-muted-foreground">{{ rangoVisible }} de {{ total }}</span>
+      <Button
+        variant="outline"
+        size="sm"
+        :disabled="loading || page <= 1"
+        @click="emit('cambiar-pagina', page - 1)"
+      >
+        Anterior
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        :disabled="loading || page >= totalPaginas"
+        @click="emit('cambiar-pagina', page + 1)"
+      >
+        Siguiente
+      </Button>
     </div>
 
     <DetalleActivacion

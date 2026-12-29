@@ -102,14 +102,14 @@ function alternarTerritorio(key) {
   display: inline-flex;
   padding: 0.2rem;
   border: 1px solid var(--ru-border);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--ru-surface-soft);
 }
 
 .segmentado-tab button {
   padding: 0.3rem 0.75rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ru-ink-soft);
   font: inherit;

@@ -2,10 +2,11 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ActivacionesTable from '../components/ActivacionesTable.vue'
+import ExportarActivaciones from '../components/activaciones/ExportarActivaciones.vue'
 import { fetchActivacionesPagina } from '../lib/activacionesService'
 import { filtrosAQuery, filtrosDesdeQuery, mismosFiltros } from '../lib/filtrosActivaciones'
 import { logClientError } from '../lib/logging'
-import { contarRegistros } from '../../shared/text.js'
+import { PageHeader } from '@/ui/page-header'
 
 const PAGE_SIZE = 50
 const route = useRoute()
@@ -77,35 +78,26 @@ onMounted(() => cargar())
 </script>
 
 <template>
-  <section class="view-page">
-    <header class="view-header">
-      <p class="view-kicker">Field Command</p>
-      <h1 class="view-title">Control de Activaciones</h1>
-      <p class="view-description">
-        Monitorea registros en tiempo real, filtra por plaza e impulsador y exporta cortes
-        operativos.
-      </p>
-      <div class="meta-row">
-        <span class="meta-pill">
-          {{ loading ? 'Sincronizando...' : contarRegistros(total) }}
-        </span>
-      </div>
-    </header>
+  <section class="grid gap-4">
+    <PageHeader
+      titulo="Activaciones"
+      descripcion="Bitácora de registros. Filtra por fechas, activador, plaza o municipio."
+    >
+      <ExportarActivaciones :filtros="filtros" :total="total" />
+    </PageHeader>
 
-    <div class="panel-card">
-      <p v-if="errorMsg" class="mensaje-error">{{ errorMsg }}</p>
-      <ActivacionesTable
-        :activaciones="activaciones"
-        :filtros="filtros"
-        :total="total"
-        :page="page"
-        :page-size="PAGE_SIZE"
-        :loading="loading"
-        @filtrar="onFiltrar"
-        @cambiar-pagina="onCambiarPagina"
-        @activacion-eliminada="cargar({ silencioso: true })"
-        @activacion-actualizada="cargar({ silencioso: true })"
-      />
-    </div>
+    <p v-if="errorMsg" class="mensaje-error">{{ errorMsg }}</p>
+    <ActivacionesTable
+      :activaciones="activaciones"
+      :filtros="filtros"
+      :total="total"
+      :page="page"
+      :page-size="PAGE_SIZE"
+      :loading="loading"
+      @filtrar="onFiltrar"
+      @cambiar-pagina="onCambiarPagina"
+      @activacion-eliminada="cargar({ silencioso: true })"
+      @activacion-actualizada="cargar({ silencioso: true })"
+    />
   </section>
 </template>

@@ -1,0 +1,113 @@
+@layer theme, base, legacy, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@fontsource-variable/geist';
+@import '../style.css' layer(legacy);
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --radius: 0.375rem;
+  --background: #ffffff;
+  --foreground: #0b1626;
+  --card: #ffffff;
+  --card-foreground: #0b1626;
+  --popover: #ffffff;
+  --popover-foreground: #0b1626;
+  --primary: #17375a;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f2f5;
+  --secondary-foreground: #0b1626;
+  --muted: #f8f9fb;
+  --muted-foreground: #5a6676;
+  --accent: #eef3f8;
+  --accent-foreground: #17375a;
+  --destructive: #a32d38;
+  --border: #e6e9ee;
+  --input: #d5dae2;
+  --ring: #17375a;
+  --success: #e9f8f0;
+  --success-foreground: #0b6b42;
+  --warning: #fff4e0;
+  --warning-foreground: #8a4b00;
+  --info: #e8eef6;
+  --info-foreground: #17375a;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+}
+
+@layer base {
+  :where(*) {
+    border-color: var(--border);
+  }
+}
+
+@layer components {
+  .page-band {
+    --primary: #ffffff;
+    --primary-foreground: #17375a;
+    margin: -1rem -1rem 0;
+    padding: 1.25rem 1rem;
+    background: #17375a;
+    color: #ffffff;
+  }
+
+  .page-band h1 {
+    color: #ffffff;
+  }
+
+  .page-band p {
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  @media (min-width: 64rem) {
+    .page-band {
+      margin: -1.5rem -1.5rem 0;
+      padding: 1.5rem;
+    }
+  }
+}
+
+@layer utilities {
+  .page-band [data-slot='button'][data-variant='outline'] {
+    border-color: rgb(255 255 255 / 0.35);
+    background: transparent;
+    color: #ffffff;
+  }
+
+  .page-band [data-slot='button'][data-variant='outline']:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+}

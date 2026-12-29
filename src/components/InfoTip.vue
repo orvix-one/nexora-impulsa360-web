@@ -50,7 +50,7 @@ const tipId = useId()
   width: min(250px, 70vw);
   transform: translateX(-50%);
   padding: 0.5rem 0.6rem;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--ru-ink);
   color: #ffffff;
   font-size: 0.72rem;

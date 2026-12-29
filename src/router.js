@@ -9,9 +9,10 @@ const routes = [
     component: () => import('./pages/ActivacionesPage.vue'),
   },
   {
-    path: '/impulsadores',
-    component: () => import('./pages/ImpulsadoresPage.vue'),
+    path: '/activadores',
+    component: () => import('./pages/ActivadoresPage.vue'),
   },
+  { path: '/impulsadores', redirect: '/activadores' },
   {
     path: '/metricas',
     component: () => import('./pages/MetricasPage.vue'),

@@ -51,7 +51,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', cerrarFuera))
   min-height: 52px;
   padding: 0.45rem 0.8rem;
   border: 1px solid var(--ru-border);
-  border-radius: 14px;
+  border-radius: 6px;
   background: #ffffff;
   color: var(--ru-ink);
   font: inherit;
@@ -62,12 +62,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', cerrarFuera))
 
 .popover-filtro-boton:hover,
 .popover-filtro-boton.abierto {
-  border-color: rgba(23, 105, 255, 0.52);
-  box-shadow: 0 0 0 3px rgba(23, 105, 255, 0.12);
+  border-color: rgba(23, 55, 90, 0.52);
+  box-shadow: 0 0 0 3px rgba(23, 55, 90, 0.12);
 }
 
 .popover-filtro-boton.activo {
-  border-color: rgba(23, 105, 255, 0.45);
+  border-color: rgba(23, 55, 90, 0.45);
   background: #f2f7ff;
 }
 
@@ -108,7 +108,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', cerrarFuera))
   gap: 0.75rem;
   padding: 0.85rem;
   border: 1px solid var(--ru-border);
-  border-radius: 16px;
+  border-radius: 6px;
   background: #ffffff;
   box-shadow: 0 18px 40px rgba(5, 13, 22, 0.18);
 }

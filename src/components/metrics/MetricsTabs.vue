@@ -37,13 +37,13 @@ const TABS = [
   align-items: center;
   justify-content: center;
   padding: 0.5rem 0.78rem;
-  border-radius: 999px;
-  border: 1px solid rgba(167, 193, 220, 0.3);
-  color: #bfd4ea;
+  border-radius: 6px;
+  border: 1px solid var(--ru-border);
+  color: var(--ru-ink-soft);
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  background: rgba(255, 255, 255, 0.04);
+  background: #ffffff;
   transition:
     transform 0.2s ease,
     background-color 0.2s ease,
@@ -52,14 +52,13 @@ const TABS = [
 
 .metrics-tab:hover {
   transform: translateY(-1px);
-  border-color: rgba(183, 210, 237, 0.55);
-  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--ru-border-strong);
+  background: var(--ru-surface-soft);
 }
 
 .metrics-tab.router-link-active {
   color: #ffffff;
   border-color: transparent;
   background: var(--ru-primary);
-  box-shadow: 0 9px 20px rgba(23, 105, 255, 0.35);
 }
 </style>

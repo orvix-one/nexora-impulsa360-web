@@ -1,158 +1,266 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { apiRequest } from '../lib/api'
-import { formatearFechaHora } from '../lib/fechas'
-import { getErrorMessage, notifyError, notifySuccess, notifyWarning, requestPasswordConfirmation } from '../lib/feedback'
+import {
+  getErrorMessage,
+  notifyError,
+  notifySuccess,
+  requestPasswordConfirmation,
+} from '../lib/feedback'
 import { deduplicarPlazasCatalogo } from '../lib/plazas'
-import { contarRegistros } from '../../shared/text.js'
 import { esRol } from '../lib/usuarios'
+import { filtrarEquipos } from '../lib/equipos'
+import DetalleEquipo from '../components/equipos/DetalleEquipo.vue'
+import FormularioEquipo from '../components/equipos/FormularioEquipo.vue'
+import { Badge } from '@/ui/badge'
+import { Button } from '@/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog'
+import { FilterBar } from '@/ui/filter-bar'
+import { EmptyState } from '@/ui/empty-state'
+import { Input } from '@/ui/input'
+import { NativeSelect } from '@/ui/native-select'
+import { PageHeader } from '@/ui/page-header'
+import { RowActions } from '@/ui/row-actions'
+import { Skeleton } from '@/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table'
 
 const catalogo = ref({ equipos: [], plazas: [], facturadores: [] })
 const usuarios = ref([])
 const loading = ref(false)
 const procesando = ref(false)
-const nuevo = ref({ numero: '', plaza_id: '', lider_id: '' })
-const editandoId = ref(null)
-const edicion = ref({})
+const formulario = ref(null)
 const detalle = ref(null)
+const filtros = ref({ texto: '', plazaId: '' })
 
-const lideres = computed(() => usuarios.value.filter((u) => esRol(u, 'lider') && u.estado === 'activo'))
+const lideres = computed(() =>
+  usuarios.value.filter((u) => esRol(u, 'lider') && u.estado === 'activo'),
+)
 const plazasCatalogo = computed(() => deduplicarPlazasCatalogo(catalogo.value.plazas))
-const usuariosPorId = computed(() => Object.fromEntries(usuarios.value.map((u) => [u.usuario_id, u])))
+const usuariosPorId = computed(() =>
+  Object.fromEntries(usuarios.value.map((u) => [u.usuario_id, u])),
+)
 const plazasPorId = computed(() => Object.fromEntries(plazasCatalogo.value.map((p) => [p.id, p])))
-const facturadoresPorId = computed(() => Object.fromEntries((catalogo.value.facturadores ?? []).map((f) => [f.id, f])))
+const facturadoresPorId = computed(() =>
+  Object.fromEntries((catalogo.value.facturadores ?? []).map((f) => [f.id, f])),
+)
 
-function liderNombre(id) { return id ? (usuariosPorId.value[id]?.nombre ?? 'Lider no disponible') : 'Sin lider' }
-function facturadorNombre(id) { return id ? (facturadoresPorId.value[id]?.nombre ?? 'Facturador no disponible') : 'Sin facturador' }
-function numeroEquipoValido(value) { return Number.isSafeInteger(Number(value)) && Number(value) > 0 }
-function numeroDuplicado(value, exceptoId = null) {
-  const numero = Number(value)
-  return catalogo.value.equipos.some((team) => Number(team.numero) === numero && team.id !== exceptoId)
+function liderNombre(id) {
+  return id ? (usuariosPorId.value[id]?.nombre ?? 'Lider no disponible') : 'Sin lider'
 }
-
+function facturadorNombre(id) {
+  return id ? (facturadoresPorId.value[id]?.nombre ?? 'Facturador no disponible') : 'Sin facturador'
+}
 async function cargar() {
   loading.value = true
   try {
-    const [teams, users] = await Promise.all([apiRequest('/admin/teams'), apiRequest('/admin/users')])
+    const [teams, users] = await Promise.all([
+      apiRequest('/admin/teams'),
+      apiRequest('/admin/users'),
+    ])
     catalogo.value = teams
     usuarios.value = users.users ?? []
-  } catch (error) { notifyError(getErrorMessage(error)) }
-  finally { loading.value = false }
+  } catch (error) {
+    notifyError(getErrorMessage(error))
+  } finally {
+    loading.value = false
+  }
 }
 
-async function crear() {
-  if (!numeroEquipoValido(nuevo.value.numero)) {
-    notifyWarning('Número de equipo es obligatorio.'); return
-  }
-  if (!nuevo.value.plaza_id) {
-    notifyWarning('Plaza es obligatoria.'); return
-  }
-  if (numeroDuplicado(nuevo.value.numero)) {
-    notifyWarning('Ya existe un equipo con ese número.'); return
-  }
-  procesando.value = true
-  try {
-    await apiRequest('/admin/teams', { method: 'POST', body: nuevo.value })
-    nuevo.value = { numero: '', plaza_id: '', lider_id: '' }
-    await cargar(); notifySuccess('Equipo creado correctamente.')
-  } catch (error) { notifyError(getErrorMessage(error)) }
-  finally { procesando.value = false }
-}
+const visibles = computed(() => filtrarEquipos(catalogo.value.equipos, filtros.value, liderNombre))
 
-function editar(team) {
-  editandoId.value = team.id
-  edicion.value = {
-    numero: team.numero, nombre: team.nombre, plaza_id: team.plaza_id ?? '',
-    lider_id: team.lider_actual_id ?? '', facturador_id: team.facturador_id ?? '', activo: team.activo,
-  }
-}
-function cancelar() { editandoId.value = null; edicion.value = {} }
-async function guardar(team) {
-  if (!numeroEquipoValido(edicion.value.numero)) {
-    notifyWarning('Número de equipo es obligatorio.'); return
-  }
-  if (!edicion.value.plaza_id) {
-    notifyWarning('Plaza es obligatoria.'); return
-  }
-  if (numeroDuplicado(edicion.value.numero, team.id)) {
-    notifyWarning('Ya existe un equipo con ese número.'); return
-  }
+async function guardar(datos) {
+  const equipo = formulario.value.equipo
   procesando.value = true
   try {
-    await apiRequest(`/admin/teams/${team.id}`, { method: 'PATCH', body: edicion.value })
-    cancelar(); await cargar(); notifySuccess('Equipo actualizado correctamente.')
-  } catch (error) { notifyError(getErrorMessage(error)) }
-  finally { procesando.value = false }
+    await apiRequest(equipo ? `/admin/teams/${equipo.id}` : '/admin/teams', {
+      method: equipo ? 'PATCH' : 'POST',
+      body: datos,
+    })
+    formulario.value = null
+    await cargar()
+    notifySuccess(equipo ? 'Equipo actualizado correctamente.' : 'Equipo creado correctamente.')
+  } catch (error) {
+    notifyError(getErrorMessage(error))
+  } finally {
+    procesando.value = false
+  }
 }
 async function cambiarEstado(team) {
   procesando.value = true
   try {
-    await apiRequest(`/admin/teams/${team.id}`, { method: 'PATCH', body: {
-      numero: team.numero, nombre: team.nombre, plaza_id: team.plaza_id,
-      facturador_id: team.facturador_id ?? null, lider_id: team.lider_actual_id, activo: !team.activo,
-    } })
-    await cargar(); notifySuccess(team.activo ? 'Equipo desactivado.' : 'Equipo activado.')
-  } catch (error) { notifyError(getErrorMessage(error)) }
-  finally { procesando.value = false }
+    await apiRequest(`/admin/teams/${team.id}`, {
+      method: 'PATCH',
+      body: {
+        numero: team.numero,
+        nombre: team.nombre,
+        plaza_id: team.plaza_id,
+        facturador_id: team.facturador_id ?? null,
+        lider_id: team.lider_actual_id,
+        activo: !team.activo,
+      },
+    })
+    await cargar()
+    notifySuccess(team.activo ? 'Equipo desactivado.' : 'Equipo activado.')
+  } catch (error) {
+    notifyError(getErrorMessage(error))
+  } finally {
+    procesando.value = false
+  }
 }
 async function verDetalle(team) {
   try {
     const result = await apiRequest(`/admin/teams/${team.id}`)
     detalle.value = { team, ...result }
-  } catch (error) { notifyError(getErrorMessage(error)) }
+  } catch (error) {
+    notifyError(getErrorMessage(error))
+  }
+}
+
+function accionesDe(team) {
+  return [
+    { texto: 'Editar', ejecutar: () => (formulario.value = { equipo: team }) },
+    {
+      texto: team.activo ? 'Desactivar' : 'Activar',
+      deshabilitada: procesando.value,
+      ejecutar: () => cambiarEstado(team),
+    },
+    {
+      texto: 'Eliminar',
+      destructiva: true,
+      deshabilitada: procesando.value,
+      ejecutar: () => eliminarEquipo(team),
+    },
+  ]
 }
 
 async function eliminarEquipo(team) {
-  const password = await requestPasswordConfirmation({ title: `Eliminar equipo #${team.numero}`, message: 'Ingresa tu contraseña actual para eliminar definitivamente este registro.', confirmLabel: 'Eliminar definitivamente' })
+  const password = await requestPasswordConfirmation({
+    title: `Eliminar equipo #${team.numero}`,
+    message: 'Ingresa tu contraseña actual para eliminar definitivamente este registro.',
+    confirmLabel: 'Eliminar definitivamente',
+  })
   if (!password) return
   procesando.value = true
   try {
-    const result = await apiRequest(`/admin/teams/${team.id}`, { method: 'DELETE', body: { password } })
+    const result = await apiRequest(`/admin/teams/${team.id}`, {
+      method: 'DELETE',
+      body: { password },
+    })
     await cargar()
     notifySuccess(result.message ?? (result.deleted ? 'Equipo eliminado.' : 'Equipo inactivado.'))
-  } catch (error) { notifyError(error?.status === 409 ? (error.message && !error.message.startsWith('Error HTTP') ? error.message : 'No se puede eliminar este registro porque tiene información relacionada. Puede deshabilitarlo para conservar el historial.') : getErrorMessage(error)) }
-  finally { procesando.value = false }
+  } catch (error) {
+    notifyError(
+      error?.status === 409
+        ? error.message && !error.message.startsWith('Error HTTP')
+          ? error.message
+          : 'No se puede eliminar este registro porque tiene información relacionada. Puede deshabilitarlo para conservar el historial.'
+        : getErrorMessage(error),
+    )
+  } finally {
+    procesando.value = false
+  }
 }
 
 onMounted(cargar)
 </script>
 
 <template>
-  <section class="view-page">
-    <header class="view-header"><p class="view-kicker">Organizacion</p><h1 class="view-title">Equipos</h1><p class="view-description">Gestiona equipos estables, responsables e historial de liderazgo.</p></header>
-    <div class="forms-grid">
-      <div class="formulario-registro"><h2 class="subtitulo">Crear equipo</h2><form class="formulario-campos" @submit.prevent="crear">
-        <input v-model.number="nuevo.numero" type="number" min="1" step="1" class="input-texto" placeholder="Número de equipo">
-        <select v-model="nuevo.plaza_id" class="input-texto"><option value="">Plaza</option><option v-for="item in plazasCatalogo" :key="item.id" :value="item.id">{{ item.nombre }}</option></select>
-        <select v-model="nuevo.lider_id" class="input-texto"><option value="">Sin lider</option><option v-for="item in lideres" :key="item.usuario_id" :value="item.usuario_id">{{ item.nombre }}</option></select>
-        <button class="boton boton-primario" :disabled="procesando">Crear equipo</button>
-      </form></div>
-    </div>
-    <p v-if="loading">Cargando equipos...</p>
-    <div v-else class="panel-card tabla-contenedor">
-      <div class="toolbar-line"><h2 class="subtitulo subtitulo-inline">Equipos registrados</h2><span class="meta-pill">{{ contarRegistros(catalogo.equipos.length) }}</span></div>
-      <div class="table-wrap modulo-table-wrap"><table><thead><tr><th>Número</th><th>Plaza</th><th>Líder actual</th><th>Facturador</th><th>Integrantes</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-        <tr v-for="team in catalogo.equipos" :key="team.id">
-          <template v-if="editandoId === team.id">
-            <td><input v-model.number="edicion.numero" type="number" min="1" step="1" class="input-editar"></td>
-            <td><select v-model="edicion.plaza_id" class="input-editar"><option value="">Plaza</option><option v-for="item in plazasCatalogo" :key="item.id" :value="item.id">{{ item.nombre }}</option></select></td>
-            <td><select v-model="edicion.lider_id" class="input-editar"><option value="">Sin lider</option><option v-for="item in lideres" :key="item.usuario_id" :value="item.usuario_id">{{ item.nombre }}</option></select></td>
-            <td><select v-model="edicion.facturador_id" class="input-editar"><option value="">Sin facturador</option><option v-for="item in catalogo.facturadores" :key="item.id" :value="item.id">{{ item.nombre }}</option></select></td>
-            <td>{{ team.integrantes }}</td><td><select v-model="edicion.activo" class="input-editar"><option :value="true">Activo</option><option :value="false">Inactivo</option></select></td>
-            <td><button class="boton boton-guardar" :disabled="procesando" @click="guardar(team)">Guardar</button><button class="boton boton-cancelar" @click="cancelar">Cancelar</button></td>
-          </template>
-          <template v-else>
-            <td>#{{ team.numero }}</td><td>{{ plazasPorId[team.plaza_id]?.nombre ?? '-' }}</td><td>{{ liderNombre(team.lider_actual_id) }}</td><td>{{ facturadorNombre(team.facturador_id) }}</td><td>{{ team.integrantes }}</td>
-            <td><span class="scope-pill" :class="team.activo ? 'scope-pill-all' : 'scope-pill-user'">{{ team.activo ? 'Activo' : 'Inactivo' }}</span></td>
-            <td><button class="boton" @click="verDetalle(team)">Ver</button><button class="boton boton-editar" @click="editar(team)">Editar</button><button class="boton" :disabled="procesando" @click="cambiarEstado(team)">{{ team.activo ? 'Desactivar' : 'Activar' }}</button><button class="boton boton-eliminar" :disabled="procesando" @click="eliminarEquipo(team)">Eliminar</button></td>
-          </template>
-        </tr>
-      </tbody></table></div>
-    </div>
-    <teleport to="body"><div v-if="detalle" class="confirm-overlay" @click.self="detalle = null"><section class="confirm-modal" role="dialog" aria-modal="true"><h3 class="confirm-title">Equipo #{{ detalle.team.numero }}</h3>
-      <h4>Integrantes</h4><p v-if="!detalle.integrantes?.length" class="panel-empty">Sin integrantes.</p><ul v-else><li v-for="item in detalle.integrantes" :key="item.usuario_id">{{ item.nombre }} — {{ item.estado }}</li></ul>
-      <h4>Historial de líderes</h4><p v-if="!detalle.historial?.length" class="panel-empty">Sin historial.</p><ul v-else><li v-for="item in detalle.historial" :key="item.id">{{ liderNombre(item.lider_id) }} — {{ formatearFechaHora(item.inicio) }} a {{ item.fin ? formatearFechaHora(item.fin) : 'vigente' }}</li></ul>
-      <div class="confirm-actions"><button class="boton" @click="detalle = null">Cerrar</button></div>
-    </section></div></teleport>
+  <section class="grid gap-4">
+    <PageHeader
+      titulo="Equipos"
+      descripcion="Gestiona equipos estables, responsables e historial de liderazgo."
+    >
+      <Button @click="formulario = { equipo: null }">Nuevo equipo</Button>
+    </PageHeader>
+    <FilterBar :total="loading ? null : visibles.length">
+      <Input
+        v-model="filtros.texto"
+        class="sm:w-64"
+        placeholder="Buscar por número o líder"
+        aria-label="Buscar por número o líder"
+      />
+      <div class="w-full sm:w-44">
+        <NativeSelect v-model="filtros.plazaId" aria-label="Plaza">
+          <option value="">Todas las plazas</option>
+          <option v-for="item in plazasCatalogo" :key="item.id" :value="item.id">
+            {{ item.nombre }}
+          </option>
+        </NativeSelect>
+      </div>
+    </FilterBar>
+    <Skeleton v-if="loading" class="h-48 w-full" />
+    <EmptyState v-else-if="!visibles.length">No hay equipos que coincidan.</EmptyState>
+    <Table v-else>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Equipo</TableHead>
+          <TableHead>Líder y facturador</TableHead>
+          <TableHead class="hidden text-right sm:table-cell">Integrantes</TableHead>
+          <TableHead>Estado</TableHead>
+          <TableHead><span class="sr-only">Acciones</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow v-for="team in visibles" :key="team.id">
+          <TableCell>
+            <span class="font-medium">#{{ team.numero }}</span>
+            <span class="block text-xs text-muted-foreground">
+              {{ plazasPorId[team.plaza_id]?.nombre ?? 'Sin plaza' }}
+            </span>
+          </TableCell>
+          <TableCell>
+            {{ liderNombre(team.lider_actual_id) }}
+            <span class="block text-xs text-muted-foreground">
+              {{ facturadorNombre(team.facturador_id) }}
+            </span>
+          </TableCell>
+          <TableCell class="hidden text-right tabular-nums sm:table-cell">
+            {{ team.integrantes }}
+          </TableCell>
+          <TableCell>
+            <Badge :variant="team.activo ? 'success' : 'neutral'">
+              {{ team.activo ? 'Activo' : 'Inactivo' }}
+            </Badge>
+          </TableCell>
+          <TableCell class="text-right">
+            <RowActions
+              :nombre="`equipo ${team.numero}`"
+              :detalle="() => verDetalle(team)"
+              :acciones="accionesDe(team)"
+            />
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+
+    <Dialog :open="Boolean(formulario)" @update:open="formulario = null">
+      <DialogContent v-if="formulario">
+        <DialogHeader>
+          <DialogTitle>
+            {{ formulario.equipo ? `Editar equipo #${formulario.equipo.numero}` : 'Nuevo equipo' }}
+          </DialogTitle>
+          <DialogDescription class="sr-only">Datos del equipo</DialogDescription>
+        </DialogHeader>
+        <FormularioEquipo
+          :equipo="formulario.equipo"
+          :equipos="catalogo.equipos"
+          :plazas="plazasCatalogo"
+          :lideres="lideres"
+          :facturadores="catalogo.facturadores"
+          :ocupado="procesando"
+          @cancelar="formulario = null"
+          @guardar="guardar"
+        />
+      </DialogContent>
+    </Dialog>
+    <Dialog :open="Boolean(detalle)" @update:open="detalle = null">
+      <DialogContent v-if="detalle" class="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Equipo #{{ detalle.team.numero }}</DialogTitle>
+          <DialogDescription class="sr-only">Integrantes e historial</DialogDescription>
+        </DialogHeader>
+        <DetalleEquipo :detalle="detalle" :lider-nombre="liderNombre" />
+      </DialogContent>
+    </Dialog>
   </section>
 </template>

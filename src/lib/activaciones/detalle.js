@@ -29,6 +29,7 @@ const ETIQUETAS = {
   tamano_tienda: 'Tamano de tienda',
   foto_url: 'Fotografia',
   descargo_app: 'Descargo la app',
+  impulsador: 'Activador',
   cash_in: 'Cash-In',
   cash_out: 'Cash-Out',
   qr_fisico: 'QR fisico',

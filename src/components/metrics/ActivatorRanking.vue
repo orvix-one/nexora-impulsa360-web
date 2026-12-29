@@ -10,6 +10,10 @@ const props = defineProps({
   total: { type: Number, required: true },
 })
 
+const SOLO_PANTALLA_ANCHA = ['porcentaje', 'salidas']
+const claseColumna = (columna) =>
+  SOLO_PANTALLA_ANCHA.includes(columna.key) ? 'hidden sm:table-cell' : ''
+
 const maximoFilas = computed(() => Math.max(1, ...props.filas.map((fila) => fila.value)))
 </script>
 
@@ -23,7 +27,10 @@ const maximoFilas = computed(() => Math.max(1, ...props.filas.map((fila) => fila
             v-for="columna in RANKING_COLUMNAS"
             :key="columna.key"
             :data-ayuda="columna.ayuda"
-            :class="{ 'ranking-help': columna.ayuda, 'ranking-bar-col': columna.tipo === 'barra' }"
+            :class="[
+              claseColumna(columna),
+              { 'ranking-help': columna.ayuda, 'ranking-bar-col': columna.tipo === 'barra' },
+            ]"
           >
             {{ columna.label }}
           </th>
@@ -39,10 +46,13 @@ const maximoFilas = computed(() => Math.max(1, ...props.filas.map((fila) => fila
           <td
             v-for="columna in RANKING_COLUMNAS"
             :key="columna.key"
-            :class="{
-              'ranking-number': columna.tipo !== 'texto' && columna.tipo !== 'barra',
-              'ranking-bar-col': columna.tipo === 'barra',
-            }"
+            :class="[
+              claseColumna(columna),
+              {
+                'ranking-number': columna.tipo !== 'texto' && columna.tipo !== 'barra',
+                'ranking-bar-col': columna.tipo === 'barra',
+              },
+            ]"
           >
             <div v-if="columna.tipo === 'barra'" class="ranking-activation-cell">
               <span
@@ -78,6 +88,18 @@ const maximoFilas = computed(() => Math.max(1, ...props.filas.map((fila) => fila
   text-align: center;
 }
 
+@media (max-width: 640px) {
+  .metrics-ranking-table th,
+  .metrics-ranking-table td {
+    padding-inline: 0.35rem;
+  }
+
+  .metrics-ranking-table th:first-child,
+  .metrics-ranking-table td:first-child {
+    width: 1.5rem;
+  }
+}
+
 .ranking-help:hover {
   z-index: 5;
 }
@@ -105,7 +127,7 @@ const maximoFilas = computed(() => Math.max(1, ...props.filas.map((fila) => fila
 
 .ranking-help {
   cursor: help;
-  text-decoration: underline dotted rgba(219, 233, 247, 0.5);
+  text-decoration: underline dotted var(--ru-ink-soft);
   text-underline-offset: 3px;
 }
 
@@ -123,9 +145,9 @@ const maximoFilas = computed(() => Math.max(1, ...props.filas.map((fila) => fila
 
 .ranking-activation-cell {
   position: relative;
-  min-width: 116px;
+  min-width: 3.5rem;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 6px;
   background: #eef5fb;
   color: #143b5e;
 }
@@ -142,6 +164,6 @@ const maximoFilas = computed(() => Math.max(1, ...props.filas.map((fila) => fila
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(23, 105, 255, 0.36), rgba(15, 141, 245, 0.62));
+  background: rgba(23, 55, 90, 0.3);
 }
 </style>

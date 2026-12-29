@@ -1,4 +1,7 @@
 <script setup>
+import { FilterBar } from '@/ui/filter-bar'
+import { Input } from '@/ui/input'
+import { NativeSelect } from '@/ui/native-select'
 import { computed, onMounted, ref, watch } from 'vue'
 import { fetchTerritorio } from '../../lib/activacionesService'
 import { mismosFiltros } from '../../lib/filtrosActivaciones'
@@ -20,9 +23,13 @@ const fechaHasta = ref(props.filtros.fechaHasta)
 
 const opciones = computed(() => opcionesMunicipio(municipios.value, plaza.value))
 const municipio = computed(() =>
-  municipios.value.length ? municipioPorEtiqueta(opciones.value, municipioTexto.value) : props.filtros.municipio,
+  municipios.value.length
+    ? municipioPorEtiqueta(opciones.value, municipioTexto.value)
+    : props.filtros.municipio,
 )
-const municipioNoReconocido = computed(() => Boolean(municipioTexto.value.trim()) && !municipio.value)
+const municipioNoReconocido = computed(
+  () => Boolean(municipioTexto.value.trim()) && !municipio.value,
+)
 
 function mostrarMunicipio(id) {
   municipioTexto.value = opciones.value.find((opcion) => opcion.id === id)?.etiqueta ?? ''
@@ -65,48 +72,46 @@ watch(
   },
 )
 
-watch([plaza, municipio, impulsador, fechaDesde, fechaHasta], () => emit('cambiar', filtrosActuales()))
+watch([plaza, municipio, impulsador, fechaDesde, fechaHasta], () =>
+  emit('cambiar', filtrosActuales()),
+)
 </script>
 
 <template>
-  <div class="filtros filtros-grid filtros-activaciones">
-    <label>
-      <span class="field-label">Fecha desde</span>
-      <input v-model="fechaDesde" type="date" class="input-texto" />
+  <FilterBar>
+    <label class="flex w-full items-center gap-2 text-sm text-muted-foreground sm:w-auto">
+      Desde
+      <Input v-model="fechaDesde" type="date" class="sm:w-40" />
     </label>
-
-    <label>
-      <span class="field-label">Fecha hasta</span>
-      <input v-model="fechaHasta" type="date" class="input-texto" />
+    <label class="flex w-full items-center gap-2 text-sm text-muted-foreground sm:w-auto">
+      Hasta
+      <Input v-model="fechaHasta" type="date" class="sm:w-40" />
     </label>
-
-    <label>
-      <span class="field-label">Impulsador</span>
-      <input v-model="impulsador" type="text" placeholder="Buscar impulsador" class="input-texto" />
-    </label>
-
-    <label>
-      <span class="field-label">Ciudad (plaza)</span>
-      <select v-model="plaza" class="input-texto">
-        <option value="">Todas</option>
-        <option v-for="opcion in plazas" :key="opcion.id" :value="opcion.id">{{ opcion.nombre }}</option>
-      </select>
-    </label>
-
-    <label>
-      <span class="field-label">Municipio</span>
-      <input
-        v-model="municipioTexto"
-        type="text"
-        list="filtro-municipios"
-        placeholder="Todos"
-        class="input-texto"
-        :aria-invalid="municipioNoReconocido"
-        :title="municipioNoReconocido ? 'Elige un municipio de la lista' : ''"
-      />
-      <datalist id="filtro-municipios">
-        <option v-for="opcion in opciones" :key="opcion.id" :value="opcion.etiqueta" />
-      </datalist>
-    </label>
-  </div>
+    <Input
+      v-model="impulsador"
+      class="sm:w-44"
+      placeholder="Buscar activador"
+      aria-label="Activador"
+    />
+    <div class="w-full sm:w-44">
+      <NativeSelect v-model="plaza" aria-label="Ciudad (plaza)">
+        <option value="">Todas las plazas</option>
+        <option v-for="opcion in plazas" :key="opcion.id" :value="opcion.id">
+          {{ opcion.nombre }}
+        </option>
+      </NativeSelect>
+    </div>
+    <Input
+      v-model="municipioTexto"
+      class="sm:w-52"
+      list="filtro-municipios"
+      placeholder="Todos los municipios"
+      aria-label="Municipio"
+      :aria-invalid="municipioNoReconocido"
+      :title="municipioNoReconocido ? 'Elige un municipio de la lista' : ''"
+    />
+    <datalist id="filtro-municipios">
+      <option v-for="opcion in opciones" :key="opcion.id" :value="opcion.etiqueta" />
+    </datalist>
+  </FilterBar>
 </template>

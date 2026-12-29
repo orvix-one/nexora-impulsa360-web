@@ -57,8 +57,8 @@ const total = computed(() => props.items.reduce((suma, item) => suma + item.valu
 .vertical-bar span {
   width: 72%;
   min-height: 8px;
-  border-radius: 7px 7px 0 0;
-  background: linear-gradient(180deg, var(--ru-primary) 0%, var(--ru-primary-strong) 100%);
+  border-radius: 3px 3px 0 0;
+  background: var(--ru-primary);
 }
 
 .vertical-bar strong {

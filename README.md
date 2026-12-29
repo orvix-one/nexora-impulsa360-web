@@ -1,6 +1,6 @@
 # Monitoreo Activaciones
 
-Dashboard web para consultar activaciones, impulsadores, metricas y administrar usuarios de manera segura.
+Dashboard web para consultar activaciones, activadores, metricas y administrar usuarios de manera segura.
 
 ## Stack
 

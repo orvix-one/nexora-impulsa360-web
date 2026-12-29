@@ -19,7 +19,7 @@ function pintar() {
   const latlng = [punto.value.latitud, punto.value.longitud]
   if (!marcador) {
     marcador = L.circleMarker(latlng, { radius: 8, color: '#0f4ecc', fillOpacity: 0.9 }).addTo(map)
-    circulo = L.circle(latlng, { radius: props.radio, color: '#1769ff', weight: 1, fillOpacity: 0.12 }).addTo(map)
+    circulo = L.circle(latlng, { radius: props.radio, color: '#17375a', weight: 1, fillOpacity: 0.12 }).addTo(map)
   } else {
     marcador.setLatLng(latlng)
     circulo.setLatLng(latlng)

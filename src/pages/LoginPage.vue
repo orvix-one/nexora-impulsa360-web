@@ -2,6 +2,12 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { signIn, useAuth } from '../lib/authStore'
+import { Alert, AlertDescription } from '@/ui/alert'
+import { Button } from '@/ui/button'
+import { Card, CardContent } from '@/ui/card'
+import { Input } from '@/ui/input'
+import { Label } from '@/ui/label'
+
 const email = ref(''),
   password = ref(''),
   errorMsg = ref(''),
@@ -9,6 +15,7 @@ const email = ref(''),
 const router = useRouter(),
   route = useRoute(),
   { accessError } = useAuth()
+
 async function submit() {
   submitting.value = true
   errorMsg.value = ''
@@ -24,26 +31,40 @@ async function submit() {
   }
 }
 </script>
+
 <template>
-  <main class="login-page">
-    <section class="login-card">
-      <img src="/brand-mark.svg" alt="Impulsa 360" class="brand-mark" />
-      <p class="view-kicker">Portal operativo</p>
-      <h1>Iniciar sesión</h1>
-      <p>Acceso para administradores y líderes activos.</p>
-      <form @submit.prevent="submit">
-        <label
-          ><span class="field-label">Correo</span
-          ><input v-model="email" type="email" class="input-texto" required /></label
-        ><label
-          ><span class="field-label">Contraseña</span
-          ><input v-model="password" type="password" class="input-texto" required
-        /></label>
-        <p v-if="errorMsg || accessError" class="mensaje-error">{{ errorMsg || accessError }}</p>
-        <button class="boton boton-primario" :disabled="submitting">
-          {{ submitting ? 'Ingresando...' : 'Ingresar' }}
-        </button>
-      </form>
-    </section>
+  <main class="grid min-h-screen place-items-center bg-muted p-4">
+    <Card class="w-full max-w-sm">
+      <CardContent class="grid gap-5">
+        <div class="grid gap-1">
+          <p class="text-lg font-semibold tracking-tight">Nexora BTL</p>
+          <p class="text-sm text-muted-foreground">
+            Acceso para administradores y líderes activos.
+          </p>
+        </div>
+        <form class="grid gap-4" @submit.prevent="submit">
+          <div class="grid gap-1.5">
+            <Label for="correo">Correo</Label>
+            <Input id="correo" v-model="email" type="email" autocomplete="username" required />
+          </div>
+          <div class="grid gap-1.5">
+            <Label for="clave">Contraseña</Label>
+            <Input
+              id="clave"
+              v-model="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <Alert v-if="errorMsg || accessError" variant="destructive">
+            <AlertDescription>{{ errorMsg || accessError }}</AlertDescription>
+          </Alert>
+          <Button type="submit" :disabled="submitting">
+            {{ submitting ? 'Ingresando...' : 'Ingresar' }}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   </main>
 </template>

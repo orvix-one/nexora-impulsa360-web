@@ -17,6 +17,16 @@ Vue SPA → `/api` (Express, one Vercel function in `gru1`) → Supabase. The AP
 - These boundaries, the privacy of `data.js`, and `src/` never importing `server/`, are enforced by `no-restricted-imports` in `eslint.config.js`.
 - `api/index.js`: Vercel entry. `tests/`: `node:test`. `supabase/`: schema and migrations (with README).
 
+## UI
+
+- `src/ui/`: design system (Tailwind 4 + shadcn-vue, JavaScript, light theme only). Tokens in `theme.css`; add a component with `npx shadcn-vue@latest add <name>` and check it installs no unexpected package.
+- New or rewritten screens use only `src/ui` and Tailwind classes. Nothing new goes into `src/style.css`, the legacy stylesheet kept in the `legacy` layer until every screen is migrated; it is deleted then.
+- Legacy rules for bare `button` and checkboxes skip elements with `data-slot`, so every new component control needs one.
+- Reference screen: `src/pages/EquiposPage.vue`.
+- Lists: `PageHeader` holds the page actions (create is the primary button, export and refresh are `outline`), then `FilterBar`, `Table` and `EmptyState`. The last column is `RowActions`: a visible "Ver detalle" button when the record opens, a `⋯` menu for the rest. Rows are not clickable and have no hover colour.
+- Tables never scroll sideways: group related values in one cell and hide secondary columns on narrow screens.
+- Forms: a few plain fields go in a `Dialog`; long forms, list pickers and maps go in the side panel (`.detalle-*`).
+
 ## Practices
 
 - Auth: `authenticate` (`/portal`, `/admin`) verifies the JWT locally with `auth.getClaims` and loads profile + roles in one query into `req.user`; `requireAdmin` guards `/admin`. Admin = `roles` includes `administrador`. No other auth scheme exists.

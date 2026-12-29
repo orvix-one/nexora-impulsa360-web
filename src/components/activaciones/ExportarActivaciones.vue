@@ -1,4 +1,5 @@
 <script setup>
+import { Button } from '@/ui/button'
 import { ref } from 'vue'
 import { fetchActivacionesExportacion } from '../../lib/activacionesService'
 import { apiUrl } from '../../lib/api'
@@ -9,8 +10,18 @@ import { generarExcel, nombreArchivoExcel } from '../../lib/reportes/excel'
 import { generarReporteYolopago, nombreArchivoYolopago } from '../../lib/reportes/yolopago/generar'
 
 const FORMATOS = [
-  { clave: 'excel', etiqueta: 'Exportar Excel', generar: generarExcel, nombreArchivo: nombreArchivoExcel },
-  { clave: 'yolopago', etiqueta: 'Exportar Excel Yolopago', generar: generarReporteYolopago, nombreArchivo: nombreArchivoYolopago },
+  {
+    clave: 'excel',
+    etiqueta: 'Exportar Excel',
+    generar: generarExcel,
+    nombreArchivo: nombreArchivoExcel,
+  },
+  {
+    clave: 'yolopago',
+    etiqueta: 'Exportar Yolopago',
+    generar: generarReporteYolopago,
+    nombreArchivo: nombreArchivoYolopago,
+  },
 ]
 
 const props = defineProps({
@@ -44,17 +55,13 @@ async function exportar({ clave, generar, nombreArchivo }) {
 </script>
 
 <template>
-  <div class="toolbar-actions">
-    <button
-      v-for="formato in FORMATOS"
-      :key="formato.clave"
-      type="button"
-      class="boton-exportar"
-      :class="`boton-exportar-${formato.clave}`"
-      :disabled="exportando || !total"
-      @click="exportar(formato)"
-    >
-      {{ formato.etiqueta }}
-    </button>
-  </div>
+  <Button
+    v-for="formato in FORMATOS"
+    :key="formato.clave"
+    variant="outline"
+    :disabled="exportando || !total"
+    @click="exportar(formato)"
+  >
+    {{ formato.etiqueta }}
+  </Button>
 </template>

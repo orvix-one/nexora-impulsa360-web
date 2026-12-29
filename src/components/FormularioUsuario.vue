@@ -333,7 +333,7 @@ async function guardar() {
             Cancelar
           </button>
           <button type="submit" class="boton boton-guardar" :disabled="bloqueado">
-            {{ guardando ? 'Guardando...' : esNuevo ? 'Registrar usuario' : 'Guardar cambios' }}
+            {{ guardando ? 'Guardando...' : esNuevo ? 'Crear usuario' : 'Guardar cambios' }}
           </button>
         </div>
       </form>

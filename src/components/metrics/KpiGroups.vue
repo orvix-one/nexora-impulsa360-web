@@ -49,7 +49,7 @@ defineProps({ grupos: { type: Array, required: true } })
 
 .metrics-kpi-group-label {
   margin: 0 0 0.35rem 0.15rem;
-  color: #b7cde4;
+  color: var(--ru-ink-soft);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -67,13 +67,13 @@ defineProps({ grupos: { type: Array, required: true } })
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
   padding: 0.85rem;
-  border-radius: 14px;
+  border-radius: 6px;
 }
 
 .metrics-kpi-grid-compact :deep(.metrics-kpi-icon) {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 6px;
   font-size: 1rem;
 }
 

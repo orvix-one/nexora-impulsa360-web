@@ -5,7 +5,12 @@ import { estiloCeldaCalor, matrizEquipoMes } from '../../lib/metrics/graficos'
 import TableScroll from './TableScroll.vue'
 
 const props = defineProps({ resumenEquipoMes: { type: Array, required: true } })
+const MESES_VISIBLES = 6
 const matriz = computed(() => matrizEquipoMes(props.resumenEquipoMes))
+const meses = computed(() => matriz.value.meses.slice(-MESES_VISIBLES))
+const ocultos = computed(() => matriz.value.meses.length - meses.value.length)
+const claseMes = (mes) =>
+  meses.value.indexOf(mes) < meses.value.length - 2 ? 'hidden md:table-cell' : ''
 </script>
 
 <template>
@@ -14,7 +19,7 @@ const matriz = computed(() => matrizEquipoMes(props.resumenEquipoMes))
       <thead>
         <tr>
           <th class="sticky-col">Equipo</th>
-          <th v-for="mes in matriz.meses" :key="mes">{{ formatMonth(mes) }}</th>
+          <th v-for="mes in meses" :key="mes" :class="claseMes(mes)">{{ formatMonth(mes) }}</th>
           <th>Total</th>
         </tr>
       </thead>
@@ -22,9 +27,10 @@ const matriz = computed(() => matrizEquipoMes(props.resumenEquipoMes))
         <tr v-for="row in matriz.rows" :key="row.equipo">
           <td class="sticky-col heat-team-name">{{ row.equipo }}</td>
           <td
-            v-for="cell in row.values"
+            v-for="cell in row.values.slice(-MESES_VISIBLES)"
             :key="`${row.equipo}-${cell.mes}`"
             class="heat-cell"
+            :class="claseMes(cell.mes)"
             :style="estiloCeldaCalor(cell.value, matriz.max)"
             :title="`${row.equipo} · ${formatMonth(cell.mes)}: ${formatNumber(cell.value)} activaciones`"
           >
@@ -36,7 +42,7 @@ const matriz = computed(() => matrizEquipoMes(props.resumenEquipoMes))
       <tfoot>
         <tr>
           <th class="sticky-col">Total</th>
-          <td v-for="mes in matriz.meses" :key="`total-${mes}`" class="heat-total">
+          <td v-for="mes in meses" :key="`total-${mes}`" class="heat-total" :class="claseMes(mes)">
             {{ formatNumber(matriz.totals[mes]) }}
           </td>
           <td class="heat-grand-total">{{ formatNumber(matriz.grandTotal) }}</td>
@@ -44,50 +50,24 @@ const matriz = computed(() => matrizEquipoMes(props.resumenEquipoMes))
       </tfoot>
     </table>
   </TableScroll>
+  <p v-if="ocultos" class="mt-2 text-xs text-muted-foreground">
+    Se muestran los últimos {{ MESES_VISIBLES }} meses. Los totales incluyen todo el período.
+  </p>
 </template>
 
 <style scoped>
-.heatmap-table-wrap {
-  overflow: auto;
-}
-
-.metrics-heat-table {
-  min-width: 760px;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
 .metrics-heat-table th,
 .metrics-heat-table td {
-  min-width: 96px;
   text-align: center;
-  white-space: nowrap;
 }
 
 .metrics-heat-table .sticky-col {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  min-width: 150px;
   text-align: left;
-  background: #f7fbff;
-  box-shadow: 1px 0 0 #d8e4ef;
-}
-
-.metrics-heat-table thead .sticky-col {
-  z-index: 3;
-  background: var(--ru-bg-700);
-  color: #dbe9f7;
-  box-shadow: none;
-}
-
-.metrics-heat-table tfoot .sticky-col {
-  color: #143b5e;
 }
 
 .heat-team-name {
   color: #143b5e;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .heat-cell {

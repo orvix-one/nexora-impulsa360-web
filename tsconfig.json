@@ -9,6 +9,7 @@
     "strict": false,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "paths": { "@/*": ["./src/*"] },
     "types": ["node", "vite/client"]
   },
   "include": ["src/**/*.js", "shared/**/*.js", "server/**/*.js", "server/**/*.d.ts", "api/**/*.js", "supabase/database.types.ts"]
